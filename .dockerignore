@@ -1,0 +1,12 @@
+node_modules
+dist
+.git
+.agents
+.codex
+.env
+.env.*
+server/data
+test-results
+playwright-report
+*.log
+.cache/

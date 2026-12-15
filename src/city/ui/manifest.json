@@ -1,0 +1,107 @@
+{
+  "tiles": [
+    "album",
+    "shop",
+    "compass",
+    "friends",
+    "copy",
+    "chat",
+    "smile",
+    "brush",
+    "pencil",
+    "game",
+    "boat",
+    "portal",
+    "gallery",
+    "close",
+    "enter",
+    "pin"
+  ],
+  "grid": [
+    4,
+    4
+  ],
+  "tileSize": 24,
+  "source": "OurWorld 原创像素界面。参照图标设计稿逐格绘制，hud.png 按行从左到右排列。town.png 为山城夜景，边框使用九宫格拉伸。",
+  "license": "项目原创 PNG 素材",
+  "assets": [
+    {
+      "path": "hud.png",
+      "dimensions": "96x96",
+      "alpha": true,
+      "colors": 34,
+      "technical_checks_passed": true
+    },
+    {
+      "path": "panel.png",
+      "dimensions": "24x24",
+      "alpha": true,
+      "colors": 14,
+      "slice": 11,
+      "technical_checks_passed": true
+    },
+    {
+      "path": "frame.png",
+      "dimensions": "16x16",
+      "alpha": true,
+      "colors": 13,
+      "slice": 7,
+      "technical_checks_passed": true
+    },
+    {
+      "path": "gold.png",
+      "dimensions": "14x14",
+      "alpha": true,
+      "colors": 10,
+      "slice": 5,
+      "technical_checks_passed": true
+    },
+    {
+      "path": "button.png",
+      "dimensions": "12x12",
+      "alpha": true,
+      "colors": 8,
+      "slice": 5,
+      "technical_checks_passed": true
+    },
+    {
+      "path": "choice.png",
+      "dimensions": "12x12",
+      "alpha": true,
+      "colors": 9,
+      "slice": 5,
+      "technical_checks_passed": true
+    },
+    {
+      "path": "well.png",
+      "dimensions": "12x12",
+      "alpha": true,
+      "colors": 5,
+      "slice": 5,
+      "technical_checks_passed": true
+    },
+    {
+      "path": "cancel.png",
+      "dimensions": "12x12",
+      "alpha": true,
+      "colors": 8,
+      "slice": 5,
+      "technical_checks_passed": true
+    },
+    {
+      "path": "town.png",
+      "dimensions": "432x42",
+      "alpha": false,
+      "colors": 25,
+      "technical_checks_passed": true
+    }
+  ],
+  "font": {
+    "name": "秋叶圆体 16",
+    "path": "public/fonts/QiuYeYuanTi-16.woff2",
+    "source": "https://github.com/yzdnn/QiuYeYuanTi-16/tree/45d831c5cf2e27c19907a7edf02fc2aa1183ce7d",
+    "license": "SIL OFL 1.1",
+    "notice": "public/fonts/QiuYeYuanTi-OFL.txt",
+    "conversion": "FontTools, TTF → WOFF2"
+  }
+}

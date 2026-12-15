@@ -1,0 +1,201 @@
+.pixel-icon {
+  display:inline-block;
+  flex:none;
+  width:24px;
+  height:24px;
+  vertical-align:middle;
+  background:url('./ui/hud.png') no-repeat;
+  background-size:400% 400%;
+  image-rendering:pixelated;
+}
+#plaque,#tools button span,#actions button,#chat,#chatPanel,#preview,#interact {
+  border-image:url('./ui/frame.png') 7 fill / 12px;
+  image-rendering:pixelated;
+  filter:drop-shadow(0 3px 0 #0c142566);
+}
+#plaque,#tools {top:var(--pad)}
+#plaque,#chat,#chatPanel {left:var(--pad)}
+#tools,#actions {right:var(--pad)}
+#app #plaque {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  padding:12px 18px 12px 12px;
+  column-gap:13px;
+  max-width:min(480px,100vw - 340px);
+}
+#profile {
+  grid-row:span 2;
+  position:relative;
+  width:64px;
+  height:64px;
+  background:#37596b;
+  border:2px solid #f9cd86;
+  box-shadow:0 0 0 2px #161c2b,inset 0 0 0 2px #253344;
+}
+#profile canvas {width:100%;display:block;image-rendering:pixelated}
+#profile .pixel-icon {position:absolute;right:-5px;bottom:-5px}
+#place,#place small,#copyRoom,.copy-label {display:flex;align-items:center}
+#place {gap:12px;min-width:0;justify-content:space-between}
+#mapName {font:24px/1.25 var(--pixel);text-shadow:0 2px #0c1928;letter-spacing:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#place small {gap:6px;font-size:12px;color:#cee1e6;white-space:nowrap}
+#place i {width:7px;height:7px;background:var(--gold);box-shadow:0 0 0 2px #141827}
+[data-online=true] #place i {background:#78efcf;box-shadow:inset 0 -2px #32ad9a,0 0 0 2px #141827}
+#copyRoom {
+  gap:6px;
+  font:16px/1.35 var(--pixel);
+  color:#cbdbe2;
+  min-height:28px;
+  white-space:nowrap;
+  border-top:1px solid #496272;
+  margin-top:3px;
+  padding-top:3px;
+}
+#roomNumber {font:16px var(--pixel);color:#fff2d3;white-space:normal;overflow-wrap:anywhere;min-width:0}
+.copy-label {margin-left:auto;gap:3px;color:#ffda8b;flex-shrink:0}
+.copy-label .pixel-icon {width:18px;height:18px}
+#tools {gap:12px}
+#tools button {
+  display:grid;
+  justify-items:center;
+  gap:4px;
+  font:16px/1.35 var(--pixel);
+  letter-spacing:1px;
+  color:#fff4d8;
+  text-shadow:-1px -1px 0 #151628,1px -1px 0 #151628,-1px 1px 0 #151628,1px 1px 0 #151628,0 2px 2px #151628,0 0 6px #151628;
+}
+#tools button span {display:grid;place-items:center;width:64px;height:64px}
+#tools .pixel-icon {width:48px;height:48px}
+#tools button:disabled {opacity:1;color:#c8cbd0;filter:saturate(.42)}
+#tools button:enabled:active span {transform:translateY(2px)}
+#actions,#chat,#chatPanel {bottom:var(--pad);gap:10px}
+#actions button,#chat {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  height:54px;
+  padding:0 18px;
+  gap:7px;
+  font:16px var(--pixel);
+  letter-spacing:1px;
+}
+#actions #emote {width:54px;padding:0}
+#actions #game,#emote[aria-expanded=true] {border-image-source:url('./ui/gold.png');border-image-slice:5 fill;color:#442438;text-shadow:0 1px #fff2c1}
+#actions .pixel-icon,#chat .pixel-icon {width:36px;height:36px}
+#chat {min-width:231px;color:#d6e3ee;font:16px var(--pixel)}
+#chat.unread:after {content:'';position:absolute;top:1px;right:0;width:9px;height:9px;background:#ff7451;box-shadow:0 0 0 2px #3c1e2e}
+.nav-location {overflow-wrap:anywhere}
+.nav-location small {user-select:text;color:var(--sky)}
+.map-camera {border-top:1px solid #516478;padding-top:12px}
+.map-camera summary {cursor:pointer;color:var(--sky);font-size:14px}
+.map-camera .row {margin-top:10px}
+.map-camera button {flex:auto}
+@media(max-width:1100px) {
+  #preview {right:var(--pad);left:auto;transform:none}
+  #walkHint {display:none}
+}
+@media(max-width:780px),(max-height:520px) {
+  #tools {gap:3px}
+  #tools button {font-size:16px;gap:3px;letter-spacing:0}
+  #tools button span {width:44px;height:44px;border-image-width:7px}
+  #tools .pixel-icon {width:36px;height:36px}
+  #app #plaque {padding:9px 11px;column-gap:8px;max-width:min(320px,100vw - 2 * var(--pad) - 192px);border-image-width:7px}
+  #profile {grid-row:auto;width:44px;height:44px}
+  #profile .pixel-icon {width:18px;height:18px}
+  #place {display:grid;text-align:left;justify-content:stretch;gap:2px}
+  #mapName {font-size:16px;letter-spacing:0}
+  #place small {font-size:11px;gap:4px;white-space:normal}
+  #place i {width:5px;height:5px}
+  #copyRoom {grid-column:1/-1;flex-wrap:wrap;gap:1px 4px;font:12px/1.4 var(--reading);min-height:26px;margin-top:6px}
+  #roomNumber {font-size:14px;max-width:100%;flex-shrink:0}
+  #copyRoom.private-room {display:grid;grid-template-columns:auto 1fr;text-align:left}
+  .private-room #roomNumber {grid-area:2/1/3/-1;font-size:16px;line-height:20px}
+  .copy-label {gap:1px}
+  .copy-label .pixel-icon {width:15px;height:15px}
+  #actions {gap:5px}
+  #chat,#actions button {min-width:44px;height:46px;padding:0 12px;font-size:16px;letter-spacing:0;gap:4px;border-image-width:8px}
+  #actions .pixel-icon,#chat .pixel-icon {width:24px;height:24px}
+  #actions #emote {width:46px}
+  #chat kbd,#chat span {display:none}
+  #chatPanel:not([hidden]) ~ :is(#actions,#interact) {visibility:hidden}
+  #app.previewing #plaque {max-width:min(300px,95vw)}
+}
+@media(max-width:780px) {
+  #preview {top:calc(72px + var(--pad));left:50%;right:auto;transform:translateX(-50%)}
+}
+@media(max-width:396px) {
+  :root {--pad:6px}
+  #tools {gap:0}
+  #tools button {width:44px}
+  #tools button span {width:40px;height:40px}
+  #tools .pixel-icon {width:32px;height:32px}
+  #app #plaque {max-width:calc(100vw - 192px);padding:8px 9px;column-gap:6px}
+  #mapName {font-size:16px}
+  #place small {font-size:10px}
+  .copy-label .pixel-icon {display:none}
+  #actions button {font-size:16px;padding:0 9px}
+}
+@media(max-width:365px) {
+  #tools {display:grid;grid-template-columns:repeat(2,48px);gap:4px}
+  #app #plaque {max-width:calc(100vw - 120px)}
+  #actions button {padding:0 7px;font-size:14px}
+}
+
+#posePanel {
+  position:absolute;
+  right:var(--pad);
+  bottom:calc(var(--pad) + 64px);
+  width:min(316px,96vw);
+  max-height:calc(100dvh - 106px);
+  overflow:auto;
+  padding:14px;
+  font-size:14px;
+  text-align:center;
+  border-image:url('./ui/frame.png') 7 fill / 12px;
+  image-rendering:pixelated;
+  z-index:2;
+}
+#posePanel .pose-grid {gap:6px}
+#posePanel .pose-strip {width:min(64px,15vw)}
+#posePanel .pose-grid button {padding:10px 3px;}
+#posePanel .pose-grid kbd {inset:2px auto auto 2px;padding:0 4px}
+#posePanel > button {color:var(--gold);width:100%;margin-top:6px}
+
+/* The roster follows the variable-height room plaque, including private IDs. */
+#roomMembers {
+  position:absolute;
+  top:calc(100% + 8px);
+  left:0;
+  width:min(236px,100%);
+  padding:10px 13px;
+  border-image:url('./ui/frame.png') 7 fill / 10px;
+  font:16px/1.35 var(--pixel);
+}
+#roomMembers>div {display:flex;justify-content:space-between;align-items:center;gap:5px}
+#roomMembers button {min-height:30px;white-space:nowrap}
+#roomRules {color:var(--gold);padding-inline:5px}
+#toggleMembers::after {content:'';display:inline-block;margin-left:8px;border:5px solid transparent;border-top-color:#a4c4ce;transform:translateY(3px)}
+#toggleMembers[aria-expanded=true]::after {transform:rotate(180deg) translateY(2px)}
+.room-list {
+  display:grid;
+  list-style:none;
+  padding:0;
+  margin:0;
+  font:16px/1.3 var(--pixel);
+}
+#playerList {max-height:min(24dvh,224px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9eb9c2 transparent}
+.room-list li {display:flex;align-items:center;gap:6px;min-width:0;border-top:1px solid #415561;padding:4px 0}
+.room-list canvas {width:32px;height:32px;flex:none;background:#354d60;image-rendering:pixelated}
+.room-list span {flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.member-self {color:#8be4c6}
+.room-list .member-host {font:14px/1.35 var(--pixel);background:#704230;box-shadow:inset 0 0 0 1px #bb8153;color:#ffdb78;padding:1px 4px}
+#body .room-list span {white-space:normal;overflow-wrap:anywhere}
+@media(max-width:780px),(max-height:520px) {
+  #roomMembers {top:calc(100% + 5px);width:min(194px,100%);padding:6px 9px;border-image-width:7px;font-size:14px}
+  #playerList {font-size:14px;max-height:min(140px,21dvh)}
+  #playerList canvas {width:24px;height:24px}
+  #playerList li {gap:4px}
+  #playerList .member-host {font-size:12px}
+}
+@media(max-height:440px) {
+  #playerList {max-height:36px}
+}

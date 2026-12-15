@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "name": "听雨画室",
+  "description": "千灯山城里的临江画室。窗边听雨，落笔成画。",
+  "author": "OurWorld",
+  "width": 1672,
+  "height": 941,
+  "background": "scene.png",
+  "scene": {
+    "parts": ["peaks","interior","pendants"],
+    "frames": "wall",
+    "camera": {"yaw":7.162,"pitch":24.35,"distance":15.75,"centerX":0,"followX":0.88,"lift":0.95,"overview":[0,-1.6,25,39]},
+    "slopes": [{"axis":"y","from":805,"to":901,"rise":-0.6}],
+    "markers": [
+      {"point":"door","box":[[-2.53,-0.95,3.17],[3.53,0.02,5.4]]}
+    ],
+    "lights": [[-2.24,3,-3.21,7],[0.45,3,-3.21,8],[3.1,3,-3.21,7],[-6,1.9,-1.35,12],[5,2,2.2,8],[0.5,3,1,12]],
+    "environment": {"water":"teal","motes":true}
+  },
+  "scale": 1,
+  "spawn": {
+    "x": 830,
+    "y": 716
+  },
+  "walk": [
+    [
+      [304,442],
+      [1393,442],
+      [1411,519],
+      [1472,535],
+      [1594,700],
+      [1583,762],
+      [1102,776],
+      [1061,901],
+      [622,901],
+      [595,769],
+      [111,767],
+      [158,678],
+      [239,644],
+      [262,536]
+    ]
+  ],
+  "blocks": [],
+  "lights": [
+    { "x": 620, "y": 121, "r": 134, "power": 0.19, "color": "#ffab53" },
+    { "x": 834, "y": 121, "r": 134, "power": 0.19, "color": "#ffab53" },
+    { "x": 1057, "y": 121, "r": 134, "power": 0.19, "color": "#ffab53" },
+    { "x": 367, "y": 460, "r": 125, "power": 0.1, "color": "#ffab53" },
+    { "x": 1312, "y": 432, "r": 145, "power": 0.1, "color": "#ffab53" },
+    { "x": 537, "y": 795, "r": 100, "power": 0.19, "color": "#ffab53" },
+    { "x": 1120, "y": 795, "r": 100, "power": 0.19, "color": "#ffab53" },
+    { "x": 68, "y": 462, "r": 115, "power": 0.19, "color": "#ffab53" },
+    { "x": 1602, "y": 376, "r": 130, "power": 0.19, "color": "#ffab53" }
+  ],
+  "effects": [
+    { "kind": "water", "x": 273, "y": 290, "w": 152, "h": 39, "power": 0.63 },
+    { "kind": "mist", "x": 1240, "y": 141, "w": 156, "h": 115, "power": 0.4 },
+    { "kind": "fireflies", "x": 157, "y": 70, "w": 1340, "h": 586, "power": 0.31 }
+  ],
+  "points": [
+    { "id": "door", "label": "返回广场", "kind": "portal", "x": 831, "y": 829, "r": 135, "target": "lantern", "arrival": "moon" },
+    { "id": "cat", "label": "猫在窗边", "kind": "gallery", "x": 623, "y": 474, "r": 110, "display": { "x": 548, "y": 168, "w": 161, "h": 150 } },
+    { "id": "sun", "label": "一束日光", "kind": "gallery", "x": 836, "y": 474, "r": 108, "display": { "x": 762, "y": 168, "w": 155, "h": 150 } },
+    { "id": "bird", "label": "云中鹤", "kind": "gallery", "x": 1050, "y": 474, "r": 110, "display": { "x": 969, "y": 168, "w": 157, "h": 150 } }
+  ]
+}

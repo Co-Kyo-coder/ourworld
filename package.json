@@ -1,0 +1,25 @@
+{
+  "name": "ourworld",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "像素小镇 · 可自定义地图和角色的多人社交小游戏",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:client": "vite --host 0.0.0.0",
+    "dev:server": "node server/index.js",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "test": "node --test tests/*.test.js",
+    "test:load": "node scripts/load-test.mjs",
+    "test:browser": "playwright test --config playwright.config.js"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "vite": "6.4.6",
+    "@playwright/test": "1.56.1"
+  }
+}
