@@ -7,6 +7,11 @@ export class ChatBubbles {
     this.scene=scene;
     this.active=new Map();
     this.panel=$('#chatPanel');
+    this.preview=$('#whisper');
+  }
+
+  invalidateLayout(){
+    this.log=this.alert=null;
   }
 
   remove(id) {
@@ -21,10 +26,11 @@ export class ChatBubbles {
     for(const id of this.active.keys())this.remove(id);
   }
 
-  show({id,text}) {
+  show({id,text,privateCode}) {
     if(!this.scene.players.get(id)?.label)return false;
     this.remove(id);
     const node=el('span',null,'chat-bubble');
+    if(privateCode)node.dataset.private=privateCode;
     node.setAttribute('aria-hidden','true');
     const message=el('span',text);
     message.dir='auto';
@@ -45,6 +51,12 @@ export class ChatBubbles {
     else{
       if(this.log?.w!==w || this.log?.h!==h)this.log={w,h,box:this.panel.getBoundingClientRect()};
       placed.push(this.log.box);
+    }
+    if(this.preview.hidden)this.alert=null;
+    else{
+      if(this.alert?.w!==w||this.alert?.h!==h)this.alert={w,h,box:this.preview.getBoundingClientRect()};
+      placed.push(this.alert.box);
+      placed.sort((a,b)=>b.bottom-a.bottom);
     }
     // The newest line stays closest to its speaker. Lift older messages when
     // two players meet, and keep the tail pointing at its original anchor.

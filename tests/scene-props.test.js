@@ -45,6 +45,24 @@ test('gallery and board frames follow the interaction point and terrain in any s
   }
 });
 
+test('自定义槽位直接对齐场景物件，保留点击和描边，省略预制画框',()=>{
+  const slot={at:[2,1.2,-3],size:[2,1],yaw:.5,pitch:.2,roll:-.1};
+  const p={id:'art',kind:'gallery',x:800,y:620,slot};
+  const {group,frames,anchors,frameObjects}=make({frames:'easel'},[p],()=>4);
+  const {panel,original}=frames.get(p.id);
+  assert.deepEqual(group.children,[panel]);
+  assert.equal(panel.material.map,original);
+  assert.ok(original.isDataTexture);
+  assert.deepEqual(panel.position.toArray(),slot.at);
+  assert.deepEqual([panel.geometry.parameters.width,panel.geometry.parameters.height],slot.size);
+  assert.equal(panel.material.blending,CustomBlending);
+  group.updateMatrixWorld(true);
+  assert.ok(panel.worldToLocal(anchors.get(p.id)).distanceTo(new Vector3(.72,.35,.04))<1e-6);
+  const ray=new Raycaster(panel.localToWorld(new Vector3(0,0,2)),
+    new Vector3(0,0,-1).transformDirection(panel.matrixWorld));
+  assert.equal(ray.intersectObjects(frameObjects)[0].object.userData.site,p);
+});
+
 test('描边覆盖画架和边框，合批后点击任一画框仍能找到自己的展位',()=>{
   const display={x:0,y:0,w:96,h:96};
   const points=[

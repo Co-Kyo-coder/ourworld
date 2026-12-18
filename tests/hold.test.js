@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
-import { holdArt, syncHeldArt } from '../server/lantern.js';
+import { holdArt, syncHeldArt } from '../server/presence.js';
 import { PAPER } from '../shared/painting.js';
 
-const art = {title:'雪中灯',pixels:'f'+PAPER.slice(1)};
+const art = {title:'雪中灯',pixels:'D'+PAPER.slice(1)};
 
 // Test the same room broadcasts used by the WebSocket handler without
 // opening any network ports or waiting fifteen seconds per case.
@@ -43,7 +43,7 @@ test('举画校验标题与像素，限制频率，换画不会被上张画的�
   t.mock.timers.enable({apis:['Date','setTimeout'],now:100000});
   const artist = join({players:new Map()},'artist');
   for (const bad of [null,{...art,title:' '},{...art,title:'a'.repeat(25)},
-    {...art,pixels:PAPER},{...art,pixels:'g'+PAPER.slice(1)},{...art,pixels:art.pixels+'f'}]) {
+    {...art,pixels:PAPER},{...art,pixels:'E'+PAPER.slice(1)},{...art,pixels:art.pixels+'f'}]) {
     assert.throws(()=>holdArt(artist,bad));
   }
   assert.equal(artist.log.length,0);

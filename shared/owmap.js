@@ -1,7 +1,9 @@
 import { crc32, pngChunks } from './png.js';
-import { zipSync } from 'three/addons/libs/fflate.module.js';
-import { POINT_KINDS, validateScene, validateSites } from './scene.js';
-import { validateObjects, objectImages } from './shapes.js';
+import { zipFiles } from './map-archive.js';
+import { POINT_KINDS, validateGallerySlot, validateScene, validateSites } from './scene.js';
+import { validateObjects, validateFrameObjects, objectImages } from './shapes.js';
+import { MAIN,buildLayout } from './stitch.js';
+import { isTrack,mapTracks,validateTrack } from './music.js';
 
 // V1 is a small, data-only scene. The client, server and creator CLI all use
 // the same geometry and validation. No uploaded code or resource URLs.
@@ -12,8 +14,14 @@ export const FIXTURES = {
 };
 export const PUBLIC_TARGET = '@public';
 export const BOARD_LABEL = '你画我猜';
-export const MAX_MAP_BYTES = 16 * 1024 * 1024;
+export const MAX_MAP_BYTES = 32 * 1024 * 1024;
+export const SNAPSHOT_WIDTH=448,SNAPSHOT_HEIGHT=252;
 const MAX_JSON = 64 * 1024;
+export const MAX_STITCHED_JSON = 512 * 1024;
+function checkJsonSize(map,size){
+  if(map?.stitches?.length)check(size<=MAX_STITCHED_JSON,'拼接地图 map.json 不能超过 512 KiB');
+  else check(size<=MAX_JSON,'map.json 不能超过 64 KiB');
+}
 const MAX_PIXELS = 4096 ** 2;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -57,13 +65,21 @@ export function canWalk(map, x, y) {
 }
 
 export function validateMap(data) {
-  fields(data, 'version name description author width height background spawn scale walk blocks layers lights effects residents points relief scene arrival', 'map.json');
+  fields(data, 'version name description author width height background spawn scale walk blocks layers lights effects residents points relief scene arrival stitches gameFrame', 'map.json');
   const m = { scale: 1, blocks: [], layers: [], lights: [], effects: [], residents: [], ...data };
   check(m.version === 1, '地图 version 必须为 1');
+  if(m.gameFrame!==undefined){
+    fields(m.gameFrame,'x y yaw scale objects','gameFrame');
+    const {x,y,yaw=0,scale=1,objects}=m.gameFrame;
+    check(x===undefined&&y===undefined||between(x,0,m.width)&&between(y,0,m.height),'gameFrame 位置超出地图');
+    check(between(yaw,-6.29,6.29)&&between(scale,.25,2),'gameFrame 转角或缩放无效');
+    if(objects!==undefined)validateFrameObjects(objects,imagePath);
+  }
   if(m.scene!==undefined){
     check(m.relief===undefined,'scene 和旧版 relief 不能同时声明');
     validateScene(m.scene);
-    validateObjects(m.scene.objects,imagePath);
+    validateObjects(m.scene.objects,imagePath,m.scene.motions);
+    check(!m.gameFrame||!m.scene.objects?.some(o=>o.kind==='gameFrame'),'请只用一种方式放置比赛大屏');
   }
   if(m.relief!==undefined) {
     const r=m.relief;
@@ -147,7 +163,7 @@ export function validateMap(data) {
   let displayPixels = 0;
   for (const [i, p] of m.points.entries()) {
     const path = 'points[' + i + ']';
-    fields(p, 'id label kind x y r target arrival display fixture', path);
+    fields(p, 'id label kind x y r target arrival display fixture slot', path);
     check(id(p.id) && !ids.has(p.id), path + ' 的 id 不合法或重复');
     ids.add(p.id);
     check(text(p.label, 32), path + ' 的 label 无效');
@@ -160,6 +176,10 @@ export function validateMap(data) {
     if (p.kind === 'portal') {
       check((p.target === PUBLIC_TARGET || id(p.target)) && (p.arrival === undefined || id(p.arrival)), path + ' 需要目标房间 target 和可选入口 arrival');
     } else check(p.target === undefined && p.arrival === undefined, path + ' 只有 portal 可以指定 target 与 arrival');
+    if (p.slot !== undefined) {
+      check(p.kind==='gallery' && m.scene, path + ' 只有立体场景的 gallery 可以指定 slot');
+      validateGallerySlot(p.slot,path+'.slot');
+    }
     if (p.display !== undefined) {
       fields(p.display, 'x y w h', path + '.display');
       check(['gallery', 'board'].includes(p.kind) && rect(p.display), path + ' 只有画板和画框可以指定图内 display');
@@ -168,22 +188,70 @@ export function validateMap(data) {
     }
   }
   if(m.arrival!==undefined)check(ids.has(m.arrival),'arrival 必须指向本地图的交互点');
-  for(const marker of m.scene?.markers??[])if(marker.point)check(ids.has(marker.point),'markers.point 必须指向本地图的交互点');
-  check(encoder.encode(JSON.stringify(data)).length <= MAX_JSON, 'map.json 不能超过 64 KiB');
+  if(m.stitches!==undefined){
+    check(array(m.stitches,8),'stitches 最多 8 个拼接场景');
+    const names=new Set([MAIN]), floors=new Set([MAIN]);
+    m.stitches=m.stitches.map((s,i)=>{
+      const path='stitches['+i+']';
+      fields(s,'id from map x y stairs',path);
+      const {from=MAIN}=s;
+      check(id(s.id)&&!names.has(s.id)&&floors.has(from),path+' 需要唯一 id 和已定义的来源楼层');
+      names.add(s.id);
+      check([s.x,s.y].every(n=>Number.isInteger(n)&&between(n,0,4096)),path+' 偏移量无效');
+      if(s.stairs!==undefined){
+        fields(s.stairs,'x y w h',path+'.stairs');
+        const {x,y,w,h}=s.stairs;
+        check(between(w,8,512)&&between(h,8,512)&&between(x,s.x,4096-w)&&between(y,s.y,4096-h),
+          path+' 楼梯区域无效');
+        floors.add(s.id);
+      }
+      check(s.map&&s.map.stitches===undefined,path+' 需要包内场景 map，不能嵌套拼接');
+      const child=validateMap(s.map);
+      check(child.width+s.x<=4096&&child.height+s.y<=4096,path+' 拼接超出 4096 × 4096');
+      return {...s,map:child};
+    });
+    const depth=p=>!!(p.map.scene||p.map.relief);
+    for(const floor of buildLayout(m)?.values()??[]){
+      check(floor.parts.length<=4,'同一楼层最多附加 3 个场景');
+      check(floor.parts.every(p=>depth(p)===depth(floor.parts[0])),'同一楼层须全部使用平面或立体场景');
+      for(const {x,y} of floor.gates){
+        check(canWalk(floor,x,y),'楼梯中心需要位于两层的可行走区域');
+      }
+      if(floor.id===MAIN)check(canWalk(floor,m.spawn.x,m.spawn.y),'拼接后出生点必须可行走');
+    }
+  }
+  // validateObjects has already resolved each object's motion in this scene.
+  const hasGroup=id=>m.scene.objects?.some(o=>o.motion===id);
+  for(const light of m.scene?.lights??[]){
+    if(light.motion)check(hasGroup(light.motion),'lights.motion 必须引用本场景中有物件的动画组');
+  }
+  const attached=new Set();
+  for(const marker of m.scene?.markers??[]){
+    if(marker.point)check(ids.has(marker.point),'markers.point 必须指向本地图的交互点');
+    if(!marker.motion)continue;
+    const point=m.points.find(p=>p.id===marker.point);
+    check(point&&!point.fixture&&!point.display&&!point.slot,'markers.motion 需要用 point 绑定场景物件，不能与预制入口或画面共用');
+    check(!attached.has(point.id),'每个交互点只能绑定一次 markers.motion');
+    check(hasGroup(marker.motion),'markers.motion 必须引用本场景中有物件的动画组');
+    attached.add(point.id);
+  }
+  if(m.stitches?.length)checkJsonSize(null,encoder.encode(JSON.stringify({...data,stitches:undefined})).length);
+  checkJsonSize(m,encoder.encode(JSON.stringify(data)).length);
   // All boards open the same table, including boards in user-authored maps.
   m.points=m.points.map(p=>p.kind==='board' && p.label!==BOARD_LABEL ? {...p,label:BOARD_LABEL} : p);
   return m;
 }
 
 export function mapImages(map) {
-  return [...new Set([map.background, ...(map.layers || []).map(layer => layer.src), ...objectImages(map.scene?.objects)])];
+  return [...new Set([map.background, ...(map.layers || []).map(layer => layer.src), ...objectImages(map.scene?.objects),...objectImages(map.gameFrame?.objects),
+    ...(map.stitches??[]).flatMap(s=>mapImages(s.map))])];
 }
 
 // Keep the editable form within the same budget as the CLI's source reader.
 // A few hundred small props can more than double in size with indentation.
 export function mapSource(map) {
   const pretty=JSON.stringify(map,null,2)+'\n';
-  return encoder.encode(pretty).length<=MAX_JSON ? pretty : JSON.stringify(map);
+  return encoder.encode(pretty).length<=(map.stitches?.length?MAX_STITCHED_JSON:MAX_JSON) ? pretty : JSON.stringify(map);
 }
 
 function pngPixels(bytes, name) {
@@ -211,31 +279,40 @@ function pngPixels(bytes, name) {
   throw new Error(error);
 }
 
-function checkImages(map, files) {
+function checkAssets(map, files) {
   let pixels = 0, size = 0;
   const names = mapImages(map);
+  check(names.length<=65,'地图包最多 65 张不同的 PNG');
   check(new Set(names.map(name => name.toLowerCase())).size === names.length, 'PNG 路径不能仅有大小写差异');
   for (const name of names) {
     const bytes = files[name];
     check(bytes instanceof Uint8Array, '缺少地图资源 ' + name);
     size += bytes.length;
-    check(size <= MAX_MAP_BYTES, '地图资源总大小超过 16 MiB');
+    check(size <= MAX_MAP_BYTES, '地图资源总大小超过 32 MiB');
     pixels += pngPixels(bytes, name);
     check(pixels <= MAX_PIXELS, '地图 PNG 总像素不能超过 16,777,216');
   }
+  const tracks=mapTracks(files);
+  check(new Set(tracks.map(name=>name.toLowerCase())).size===tracks.length,'音乐文件名不能仅有大小写差异');
+  for(const path of tracks){
+    validateTrack(path,files[path]);
+    size+=files[path].length;
+    check(size<=MAX_MAP_BYTES,'地图资源总大小超过 32 MiB');
+  }
+  return [...names,...tracks];
 }
 
 // PNG is already compressed. Keep the envelope STORE-only so accepting a
 // package never allocates an untrusted expansion or inflates on the server.
 export function packMap(data, files) {
   const map = validateMap(data);
-  checkImages(map, files);
+  const assets=checkAssets(map,files);
   const json = encoder.encode(JSON.stringify({...data,points:map.points}));
-  check(json.length <= MAX_JSON, 'map.json 不能超过 64 KiB');
+  checkJsonSize(map,json.length);
   const entries = { 'map.json': json };
-  for (const name of mapImages(map)) entries[name] = files[name];
-  const bytes = zipSync(entries, { level: 0, mtime: new Date(2000, 0, 1) });
-  check(bytes.length <= MAX_MAP_BYTES, '地图包超过 16 MiB');
+  for (const name of assets) entries[name] = files[name];
+  const bytes = zipFiles(entries);
+  check(bytes.length <= MAX_MAP_BYTES, '地图包超过 32 MiB');
   return bytes;
 }
 
@@ -244,27 +321,29 @@ export function packMap(data, files) {
 function readArchive(bytes) {
   const error = '无效的 .owmap，请使用地图工具重新打包';
   check(bytes instanceof Uint8Array && bytes.length >= 22, error);
-  check(bytes.length <= MAX_MAP_BYTES, '地图包超过 16 MiB');
+  check(bytes.length <= MAX_MAP_BYTES, '地图包超过 32 MiB');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u16 = pos => view.getUint16(pos, true), u32 = pos => view.getUint32(pos, true);
   const end = bytes.length - 22, count = u16(end+10), dir = u32(end+16);
   check(u32(end) === 0x06054b50 && !u32(end+4) && !u16(end+20) && count === u16(end+8) &&
-    between(count, 2, 66) && dir + u32(end+12) === end, error);
+    count>=2 && dir + u32(end+12) === end, error);
   const files = Object.create(null);
   let local = 0, central = dir;
   for (let i = 0; i < count; i++) {
     check(local+30 <= dir && central+46 <= end && u32(local) === 0x04034b50 && u32(central) === 0x02014b50, error);
-    check(!u32(local+6) && !u32(central+8), '地图包仅支持无压缩 ZIP STORE，请用地图工具打包');
+    // Flags and compression method together. Only the UTF-8 name flag may be set.
+    const flags=u32(local+6);
+    check((flags===0||flags===0x800)&&flags===u32(central+8), '地图包仅支持无压缩 ZIP STORE，请用地图工具打包');
     const length = u16(local+26), size = u32(local+18), crc = u32(local+14);
     const start = local+30+length;
-    check(between(length, 1, 128) && start+size <= dir && central+46+length <= end &&
+    check(between(length, 1, 255) && start+size <= dir && central+46+length <= end &&
       !u16(local+28) && !u32(central+30) && !u16(central+34) && u32(central+42) === local &&
       length === u16(central+28) && size === u32(local+22) && size === u32(central+20) &&
       size === u32(central+24) && crc === u32(central+16), error);
     const name = decoder.decode(bytes.subarray(local+30, start));
-    check((name === 'map.json' || imagePath(name)) && !files[name] &&
+    check((name === 'map.json' || imagePath(name) || isTrack(name)) && !files[name] &&
       name === decoder.decode(bytes.subarray(central+46, central+46+length)), '地图包路径非法或文件名重复');
-    check(name !== 'map.json' || size <= MAX_JSON, 'map.json 不能超过 64 KiB');
+    check(name !== 'map.json' || size <= MAX_STITCHED_JSON, 'map.json 不能超过 512 KiB');
     const file = bytes.subarray(start, start+size);
     check(crc32(file) === crc, name + ' 文件校验失败');
     files[name] = file;
@@ -303,9 +382,15 @@ export function unpackMap(bytes) {
   let data;
   try { data = JSON.parse(decoder.decode(files['map.json']).replace(/^\uFEFF/, '')); }
   catch { throw new Error('map.json 必须是有效的 UTF-8 JSON'); }
+  checkJsonSize(data,files['map.json'].length);
+  // Older maps may still name a wardrobe for residents.
+  if (data?.scene) delete data.scene.outfit;
+  if (Array.isArray(data?.stitches)) for (const part of data.stitches) {
+    if (part?.map?.scene) delete part.map.scene.outfit;
+  }
   migratePoints(data);
   const map = validateMap(data);
-  checkImages(map, files);
-  check(Object.keys(files).length === mapImages(map).length + 1, '地图包中包含未使用的资源');
+  const assets=checkAssets(map, files);
+  check(Object.keys(files).length === assets.length + 1, '地图包中包含未使用的资源');
   return { map, files };
 }

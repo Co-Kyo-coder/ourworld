@@ -1,0 +1,72 @@
+#friends {position:relative}
+#friends.unread::after {
+  content:"";position:absolute;top:2px;right:3px;width:12px;height:12px;z-index:1;
+  background:#ff4848;border-radius:50%;box-shadow:0 0 0 2px #3c1e2e,inset 2px 2px #ff9385
+}
+.friends-panel,.friend-card,.friend-log,.friend-person {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0
+}
+.friend-tabs,.friend-compose,.friend-actions {display:flex;gap:6px;flex-wrap:nowrap}
+.friend-tabs button,.friend-actions button {flex:1 0 auto}
+.friend-compose button {flex:none}
+.friend-code {user-select:all;color:var(--gold);letter-spacing:1px}
+.friend-card {background:#112235;border:2px solid #456078;padding:12px}
+.friend-person {flex:1;gap:4px;overflow-wrap:anywhere}
+.friend-person bdi {font:18px/1.4 var(--pixel)}
+.friends-panel small {font:14px/1.45 var(--reading);color:var(--sky);overflow-wrap:anywhere}
+.friend-person.online small {color:#7fe5cb}
+.friend-person.online small::before {
+  content:"";display:inline-block;background:currentColor;width:7px;height:7px;margin:0 7px 2px 0
+}
+#body .friend-remove {border-image:none;color:#ffb69e;font-size:14px;padding:4px}
+.friend-log {
+  background:#1c1933;border:2px solid #705b8d;height:clamp(95px,28dvh,260px);margin:10px 0;
+  overflow:auto;overscroll-behavior:contain;align-content:start;user-select:text;padding:10px
+}
+.friend-log>div {display:grid;justify-items:start;gap:4px;overflow-wrap:anywhere;max-width:85%}
+.friend-log:empty::after {content:attr(data-empty);color:var(--sky);font-size:14px}
+.friend-log .sent {justify-self:end;justify-items:end}
+.friend-log bdi {background:#283e55;padding:7px 12px;font:16px/1.5 var(--reading)}
+.friend-log .sent bdi {background:#52386b;color:#fff2ff}
+.friend-log small {color:#dec1ff}
+.nameplate .chat-bubble[data-private] {--paper:#eed9ff;--edge:#9165ba;color:#45245c}
+#chatPanel>.row {flex-wrap:nowrap;gap:5px}
+#chatTarget {
+  flex:1;min-width:0;max-width:100%;padding:8px 4px;
+  background:#14253a;color:var(--gold);font:16px var(--pixel);cursor:pointer
+}
+#chatPanel.private-chat #chatTarget {background:#392651;color:#f4d4ff}
+#chatPanel.private-chat #say {color:#f0d4ff;outline:1px solid #cd90ff}
+#chatPanel #backFriends {padding:0;width:40px;flex:none}
+#messages p[data-private] {
+  background:#37254d;color:#f6e9ff;padding:4px 7px;margin:4px 0;
+  border-left:3px solid #ce95fc
+}
+#messages p[data-private] button {
+  font:600 14px/1.5 var(--reading);color:#e4baff;text-align:left;
+  min-height:0;padding:0 8px 0 0;border-image:none
+}
+#messages p[data-private] button:hover {text-decoration:underline}
+#whisper {
+  position:absolute;left:var(--pad);bottom:calc(var(--pad) + 70px);z-index:2;
+  width:min(326px,calc(100vw - var(--pad)*2));padding:12px 14px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;
+  background:#2d2043f7;color:#fff2ff;border:2px solid #cd9ffa;
+  box-shadow:0 0 0 2px #211729,0 5px 0 #11152470,inset 0 0 0 2px #5b416f;
+  font:15px/1.45 var(--reading);text-align:left
+}
+#whisper b {color:#e1b6ff;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#whisper bdi {grid-column:1;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+#whisper span {grid-area:1/2/3/3;font:16px var(--pixel);color:#ffe4a8}
+#chatPanel:not([hidden]) ~ #whisper {bottom:calc(var(--pad) + var(--chat-height,0px) + 12px)}
+@media(max-width:780px){
+  .friend-log {height:clamp(90px,23dvh,190px)}
+}
+@media(max-width:520px){
+  #body .friends-panel button {padding-inline:9px;font-size:14px}
+  .friend-card {padding:9px}
+  .friend-tabs button,.friend-actions button {flex:1 1 auto}
+  .friend-card .row {gap:6px}
+  .friend-person {flex-basis:90px}
+  .friend-tabs,.friend-actions {gap:3px}
+}

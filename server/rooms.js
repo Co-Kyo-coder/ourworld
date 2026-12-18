@@ -1,10 +1,10 @@
 import { randomInt } from 'node:crypto';
 import { PUBLIC_TARGET } from '../shared/owmap.js';
+import { buildLayout } from '../shared/stitch.js';
 import { createPainting } from './painting.js';
 
 const ROOM_LIMIT=64;
 export const owns=(level,key)=>!!key && level.owner===key;
-const availableMap=(level,key)=>level.visibility==='public'||owns(level,key);
 
 // Room numbers start with a digit. Map IDs start with a letter, so a stale
 // invitation can never silently create a replacement room.
@@ -19,18 +19,24 @@ function describe(level,key){
     owner:owns(level,key),official:!!level.official};
 }
 
-export function roomDirectory(levels,capacity,send,wordSets){
+export function roomDirectory(levels,capacity,send,wordSets,blocked){
   const rooms=new Map();
+  const live=level=>levels.get(level.id)===level&&!blocked(level);
+  const availableMap=(level,key)=>!blocked(level)&&(level.visibility==='public'||owns(level,key));
   let nextMap=0;
 
   function listMaps(key){
-    return [...levels.values()].filter(level=>availableMap(level,key)).map(level=>describe(level,key));
+    return [...levels.values()].filter(level=>availableMap(level,key)).map(level=>({
+      ...describe(level,key),...(level.official?{preview:level.preview.url}:level.visibility==='public'&&{stamp:level.stamp})
+    }));
   }
 
   function listRooms(key){
-    return [...rooms.values()].filter(r=>r.visibility==='public').map(r=>({
+    return [...rooms.values()].filter(r=>live(r.level)&&r.visibility==='public'&&
+      [...r.players.values()].some(p=>!p.offline||key&&p.owner===key)).map(r=>({
       ...describe(r.level,key),id:r.id,mapId:r.level.id,mapVisibility:r.level.visibility,
-      visibility:r.visibility,count:r.players.size,capacity,active:r.painting.active,paintMode:r.painting.mode
+      visibility:r.visibility,count:r.players.size,capacity:r.capacity,active:r.painting.active,paintMode:r.painting.mode,
+      ...(key&&[...r.players.values()].some(p=>p.owner===key&&p.offline)&&{resume:true})
     }));
   }
 
@@ -39,17 +45,23 @@ export function roomDirectory(levels,capacity,send,wordSets){
     let id;
     do{id=roomNumber(visibility);}while(rooms.has(id));
     const players=new Map();
-    const painting=createPainting({players:()=>players.values(),send,wordSets});
+    const painting=createPainting({players,send,wordSets,limit:capacity});
     // Map preserves arrival order. Leaving hands control to the oldest remaining member.
-    const room={id,level,visibility,players,painting,
+    const room={id,level,visibility,players,painting,capacity,layout:buildLayout(level.map),
+      get settings(){return {...painting.settings,capacity:this.capacity,limit:capacity};},
+      setCapacity(size){
+        if(!Number.isInteger(size)||size<Math.min(2,capacity)||size>capacity)throw Error('房间人数上限无效');
+        if(size<players.size)throw Error('人数上限不能少于当前房间人数');
+        this.capacity=size;
+      },
       get hostId(){return players.keys().next().value;}
     };
     rooms.set(id,room);
     return room;
   }
 
-  function choose(target,visibility,current,key){
-    const canJoin=r=>r===current || r.players.size<capacity;
+  function choose(target,visibility,current,key,replaces){
+    const canJoin=r=>r===current || r.players.size<r.capacity || [...r.players.values()].some(replaces);
     if(visibility!==undefined){
       if(!['public','private'].includes(visibility))throw Error('房间可见性无效');
       const level=levels.get(target);
@@ -58,6 +70,7 @@ export function roomDirectory(levels,capacity,send,wordSets){
     }
     const exact=rooms.get(target);
     if(exact){
+      if(!live(exact.level) && exact!==current)throw Error('房间已停止接待新玩家');
       if(!canJoin(exact))throw Error('房间已满');
       return exact;
     }
@@ -65,10 +78,11 @@ export function roomDirectory(levels,capacity,send,wordSets){
     const level=levels.get(target);
     if(!match&&(!level||!availableMap(level,key)))throw Error('找不到目的地，房间可能已关闭');
     for(const r of rooms.values()){
-      if(r.visibility==='public' && (match||r.level===level) && canJoin(r))return r;
+      if(live(r.level) && r.visibility==='public' && (match||r.level===level) && !r.painting.active &&
+         canJoin(r) && [...r.players.values()].some(p=>!p.offline||replaces(p)))return r;
     }
     if(level)return create(level,level.visibility,current);
-    const pool=[...levels.values()].filter(m=>m.visibility==='public');
+    const pool=[...levels.values()].filter(m=>availableMap(m));
     if(!pool.length)throw Error('没有可用的公开地图');
     return create(pool[nextMap++%pool.length],'public',current);
   }
@@ -76,9 +90,9 @@ export function roomDirectory(levels,capacity,send,wordSets){
   // Private packages can be rendered by a current participant, even when
   // the author opened a public room. Membership grants no publishing rights.
   function canRead(level,key,roomId){
-    if(availableMap(level,key))return true;
+    if(live(level) && availableMap(level,key))return true;
     const room=rooms.get(roomId);
-    return !!key && room?.level===level && [...room.players.values()].some(p=>p.owner===key);
+    return !!key && room?.level===level && !blocked(level) && [...room.players.values()].some(p=>!p.offline&&p.owner===key);
   }
   return {rooms,listRooms,listMaps,choose,canRead};
 }

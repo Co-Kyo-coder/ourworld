@@ -1,3 +1,4 @@
+import { seededRandom } from './random.js';
 import * as T from 'three';
 
 const V = T.Vector3;
@@ -5,10 +6,7 @@ const tau = 2 * Math.PI;
 const radial = (angle, width, height = 0) =>
   new V(Math.cos(angle) * width, height, Math.sin(angle) * width);
 
-function dice(seed) {
-  let s = Math.imul(seed | 0, 0x45d9f3b) + 134;
-  return () => ((s = Math.imul(s, 1664525) + 1013904223 >>> 0) / 4294967296);
-}
+const dice=seed=>seededRandom(Math.imul(seed|0,0x45d9f3b)+134);
 
 // Sixteen transparent miniatures, painted once on a common square pixel grid.
 // y grows upward to match the UV coordinates of a DataTexture.

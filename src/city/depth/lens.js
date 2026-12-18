@@ -49,6 +49,12 @@ export function createLens(renderer,{winter=false,flat=false}={}){
       }
       void main(){
         vec4 center=texture2D(colorBuffer,st);
+        // The game's emissive display writes 0.94 alpha after depth testing.
+        if(abs(center.a-.94)<.003){
+          gl_FragColor=vec4(center.rgb,1.);
+          #include <colorspace_fragment>
+          return;
+        }
         vec3 orig=center.rgb;
         vec3 col=orig;
         #ifndef FLAT

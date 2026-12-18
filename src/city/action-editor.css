@@ -76,7 +76,8 @@
   color:var(--sky);
   font-size:13px;
 }
-.ae-controls label:first-child { grid-column:1/-1 }
+.ae-controls:not(.ae-speeds) label:first-child { grid-column:1/-1 }
+.ae-speeds { grid-template-columns:1.4fr 1fr 1fr }
 .ae-controls input,.ae-controls select { padding-inline:9px; }
 .ae-buttons {
   display:grid;

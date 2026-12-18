@@ -1,13 +1,11 @@
+import { seededRandom } from './random.js';
 import * as T from 'three';
 
 // The street is assembled in local coordinates, then baked into one indexed
 // mesh per surface. A site origin is the centre of its ground-floor deck.
 const v = (x,y,z) => new T.Vector3(x,y,z);
 const sides = [-1,1];
-function dice(seed) {
-  let n = (Number(seed) | 0) ^ 0x74928;
-  return () => ((n = Math.imul(n,1664525) + 1013904223 | 0) >>> 0) / 4294967296;
-}
+const dice=seed=>seededRandom((Number(seed)|0)^0x74928);
 
 // Small, hand-patterned colour maps. Each channel is authored as sRGB.
 export function pattern(w,h, sample) {

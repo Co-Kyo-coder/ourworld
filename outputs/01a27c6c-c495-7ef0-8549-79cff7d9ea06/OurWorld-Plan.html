@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OurWorld 商业化计划</title>
+<style>
+:root{--ink:#122f45;--accent:#086f70;--muted:#556c79;--rule:#cedbdc;--paper:#fafbf9}
+*{box-sizing:border-box}
+body{max-width:1290px;margin:0 auto;background:var(--paper);color:#203949;font:16px/1.85 system-ui,'Microsoft YaHei',sans-serif;display:grid;grid-template-columns:228px minmax(0,1fr);padding:32px 28px;gap:40px}
+main{min-width:0}
+aside{position:sticky;top:28px;align-self:start;max-height:calc(100vh - 50px);overflow:auto;padding-right:10px;}
+.brand{color:var(--ink);font-size:23px;font-weight:800;letter-spacing:-.9px}
+.meta,.tag{font-weight:650;letter-spacing:1.5px;font-size:12px}
+.meta{color:var(--muted);margin-bottom:20px}
+a{color:var(--accent);text-underline-offset:3px}
+nav a{display:block;line-height:1.45;padding:9px 6px 9px 10px;border-left:2px solid #dce7e7;color:#365364;text-decoration:none;font-size:14px}
+nav a span{font-variant-numeric:tabular-nums;color:#73858a;margin-right:13px}
+nav a:hover,nav a[aria-current]{background:#e6f1ef;color:var(--accent);border-color:var(--accent);font-weight:bold}
+header{background:#10253f;color:white;padding:34px 40px 103px;position:relative;overflow:hidden;border-radius:7px}
+header:after{content:'';position:absolute;bottom:0;left:0;right:0;height:91px;background:url(data:image/png;base64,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) right bottom / 100% 100% no-repeat;image-rendering:pixelated}
+.tag{color:#f9d091}
+h1{margin:12px 0 10px;font-size:clamp(28px,3.25vw,48px);line-height:1.25;letter-spacing:-.5px}
+header p{margin:0;color:#c1d8e3;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);padding:21px 0 19px;background:#fff;border:1px solid var(--rule);border-top:0}
+.grid div{border-left:1px solid var(--rule);padding-left:24px}
+.grid div:first-child{border:0}
+.grid b{display:block;font-size:27px;color:var(--accent);line-height:1.25;font-variant-numeric:tabular-nums}
+.grid small{font-size:13px;color:var(--muted)}
+.intro{color:var(--muted);font-size:14px}
+blockquote{margin:21px 0;padding:13px 22px;border-left:4px solid #d79f59;background:#fcf4e5;color:#543b22}
+blockquote p{margin:0}
+section{padding:30px 0 22px;border-bottom:1px solid var(--rule);scroll-margin-top:8px}
+h2,h3{color:var(--ink);line-height:1.5;break-after:avoid}
+h2{font-size:26px;margin:0 0 20px;display:flex;align-items:baseline}
+h2 em{font-style:normal;font-weight:600;font-size:17px;letter-spacing:1px;color:var(--accent);margin-right:17px}
+h3{font-size:18px;margin:24px 0 12px}
+p{margin:14px 0}
+strong{color:#102f41}.intro strong{white-space:nowrap}
+ul,ol{padding-left:1.45em}
+li{margin:10px 0}li::marker{color:var(--accent);font-weight:bold}
+li:has(input){list-style:none;margin-left:-1.3em}
+input{accent-color:var(--accent)}
+.tbl{overflow-x:auto;margin:18px 0;border:1px solid var(--rule);border-radius:5px}
+table{border-collapse:collapse;width:100%;background:white;font-size:14px;line-height:1.7}
+tr{break-inside:avoid}
+td,th{vertical-align:top;text-align:left;padding:11px 14px}
+th{background:#1c4056;color:#fff;font-weight:600;white-space:nowrap}
+td{border-top:1px solid #e2ebeb}td:first-child{font-weight:600;min-width:105px;color:#153b4a}
+tr:nth-child(even){background:#f0f5f4}
+#s03 td{min-width:122px}
+#s03 td:last-child{background:#e1f2eb;color:#125c53;font-weight:600}
+td[align=right],th[align=right]{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+code{font-size:.91em;overflow-wrap:anywhere;background:#e8efef;color:#205161}
+figure{margin:20px 0;padding:20px 24px;background:#fff;border:1px solid var(--rule);border-radius:5px;break-inside:avoid}
+figcaption{font-weight:bold;color:var(--ink)}
+figcaption small,.axis{font-size:12px;font-weight:normal;color:var(--muted);padding-left:10px}
+.axis{text-align:right;padding-top:18px}
+.plot{position:relative;display:flex;height:235px;margin-top:10px;background:linear-gradient(transparent calc(50% - .5px),#9ab5b6 calc(50% - .5px),#9ab5b6 calc(50% + .5px),transparent calc(50% + .5px))}
+.plot>div{flex:1;position:relative;text-align:center}
+.plot span{position:absolute;left:21%;width:58%;height:var(--extent)}
+.plot b,.plot small{position:absolute;left:50%;transform:translateX(-50%);font-size:12px}
+.plot small{top:100%}
+.up{bottom:50%;background:#158477;color:#086052}.down{top:50%;background:#ce8450;color:#914016}
+.up b{bottom:100%}.down b{top:100%}
+details{display:none}
+@media(max-width:900px){
+body{padding:12px 14px;display:block}
+aside{display:none}details{display:block;margin:16px 0}summary{cursor:pointer;color:var(--accent)}
+header p{font-size:13px}header p time{display:block}header{padding:22px 20px 76px}header:after{height:64px;background-size:660px 64px}
+.grid{grid-template-columns:1fr 1fr;row-gap:16px}.grid div{padding-left:15px}.grid div:nth-child(3){border:0}.grid b{font-size:23px}
+body{font-size:15px}h2{font-size:22px}td,th{padding:9px 10px}td:not(:first-child){min-width:165px}td[align=right]{min-width:80px}
+.tbl{border-right:3px solid #90beba}figure{padding:12px 5px}.plot b{font-size:10px}.plot{height:205px}figcaption small{display:block;padding:0}section{padding:24px 0}
+}
+@media print{
+@page{size:A4;margin:16mm}
+body{display:block;padding:0;background:white;color:#132e3c;font-size:10pt}
+aside,details{display:none}header{padding:12px;color:#183a46;background:none;border-bottom:2px solid #183a46}
+header:after{display:none}.tag,header p{color:#183a46}
+.grid{display:flex;justify-content:space-evenly}
+.grid div{padding:0 6px;border:0}.grid b{font-size:15pt}
+h2{font-size:16pt}h3{font-size:12pt}
+.tbl{overflow:visible;border:0}table{font-size:9pt}td,th,td:first-child,td:not(:first-child),#s03 td,td[align=right]{min-width:0;padding:5px;white-space:normal}
+th{color:#143948;background:#edf4f4}blockquote,figure,tr,li{break-inside:avoid}section{padding-top:16px}*{print-color-adjust:exact}
+}
+</style>
+<aside><div class="brand">OurWorld</div><div class="meta">商业化计划　/　2026.12</div><nav><a href="#s01"><span>01</span>三个决定</a><a href="#s02"><span>02</span>目标作者与定价</a><a href="#s03"><span>03</span>会员权益</a><a href="#s04"><span>04</span>从试玩到续费</a><a href="#s05"><span>05</span>作品与降级</a><a href="#s06"><span>06</span>收款与地区</a><a href="#s07"><span>07</span>成本与保本</a><a href="#s08"><span>08</span>首年预算</a><a href="#s09"><span>09</span>工程改造</a><a href="#s10"><span>10</span>种子用户招募</a><a href="#s11"><span>11</span>指标与止损</a><a href="#s12"><span>12</span>内容与合规</a><a href="#s13"><span>13</span>分阶段上线</a></nav></aside>
+<main>
+<header><div class="tag">OURWORLD　/　个人开发者经营方案</div><h1>OurWorld 商业化计划</h1><p>全球网页端　·　简体中文与英语　<time>2026 年 12 月 16 日</time></p></header>
+<div class="grid"><div><b>$4.99</b><small>建议月费 / 账号</small></div><div><b>8 个</b><small>会员可同时发布的世界</small></div><div><b>32 MiB</b><small>会员单图上限</small></div><div><b>256 MiB</b><small>会员在线总容量</small></div></div>
+<details><summary>目录　共 13 节</summary><nav><a href="#s01"><span>01</span>三个决定</a><a href="#s02"><span>02</span>目标作者与定价</a><a href="#s03"><span>03</span>会员权益</a><a href="#s04"><span>04</span>从试玩到续费</a><a href="#s05"><span>05</span>作品与降级</a><a href="#s06"><span>06</span>收款与地区</a><a href="#s07"><span>07</span>成本与保本</a><a href="#s08"><span>08</span>首年预算</a><a href="#s09"><span>09</span>工程改造</a><a href="#s10"><span>10</span>种子用户招募</a><a href="#s11"><span>11</span>指标与止损</a><a href="#s12"><span>12</span>内容与合规</a><a href="#s13"><span>13</span>分阶段上线</a></nav></details>
+<div class="intro"><blockquote>
+<p><strong>当前先用已有的临时测试环境做免费内测。</strong> 独立域名、专用服务器、正式 Google 回调和邮箱验证码放到上线前最后三个阶段。共享环境只做受控测试，不接真实支付或批量发信。具体顺序见第 13 节。</p>
+</blockquote>
+<p>建议先做一档 <strong>OurWorld Plus，4.99 美元/月</strong>。免费玩家可以和朋友完整地玩，创作者可以免费办第一次展览。等他们想同时开放更多世界、上传更大作品，或给每月活动保留可恢复的版本，再邀请他们订阅。</p>
+<p>本文给出试点方案。月费模式已确定，价格、配额、预算和目标均为待验证的建议。项目尚未开通收费，未提供真实活跃人数、经营主体所在地、AWS 账单或支付报价。金额均为美元。首年从开始准备商业化的月份算起，预算示例中前两个月借用环境，第 3 月独立联调，第 4 月最早尝试收费。时间可按产品进度顺延，不据此安排采购。</p>
+</div>
+<section id="s01"><h2><em>01</em>先做三个决定</h2><div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>决定</th>
+<th>现在怎么做</th>
+<th>何时改变</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>谁付钱</td>
+<td>优先服务反复办展的像素画师和社群活动组织者。朋友可免费进房。</td>
+<td>若连续两批作者很少办第二场，优先改善创作和邀约流程。</td>
+</tr>
+<tr>
+<td>卖什么</td>
+<td>一个按账号订阅的月费档，扩容、稳定的世界链接、更新与版本回退。</td>
+<td>至少 30 位付费作者经历续订后，再判断是否需要更多权益。</td>
+</tr>
+<tr>
+<td>何时收款</td>
+<td>先用免费测试权益验证实际用量，完成账号、支付、内容治理和恢复演练后，邀请制收费。</td>
+<td>任一关键环节无法交付，继续免费内测并暂停收款。</td>
+</tr>
+</tbody></table></div>
+<p><strong>首个验证目标</strong>是让 20 位独立作者成功发布，其中至少 8 位在 30 天内举办第二次有访客的活动，至少 5 位实际使用第三个世界、超 16 MiB 包或版本恢复。先验证重复使用，再验证是否有人持续付费。数字是内部决策线，不代表行业平均值。</p>
+<p><strong>首年经营目标</strong>分两层。先连续三个月用订阅覆盖全站日常现金支出。再检验结余能否支付开发者的时间。示例测算只达到第一层，暂不建议依赖项目承担全职收入。</p>
+</section><section id="s02"><h2><em>02</em>谁会每月回来</h2><h3>最有可能付费的两类人</h3>
+<div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>人群</th>
+<th>具体任务</th>
+<th>免费体验</th>
+<th>持续付费的理由</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>像素画师、独立美术作者</td>
+<td>在自建展厅展示作品，邀请观众看展</td>
+<td>用模板发布首展，上传皮肤、挂画并分享</td>
+<td>常设展、新展和联展并行。换展可以回退，过去分享的入口继续有效。</td>
+</tr>
+<tr>
+<td>双语社群主、绘画活动主持人</td>
+<td>每周组织你画我猜、接龙、主题画会</td>
+<td>建公开或非公开房间，发布双语词集，朋友免注册进场</td>
+<td>同时维护多套主题世界和词集，减少每周重新布置、补发链接的时间。</td>
+</tr>
+<tr>
+<td>朋友和观众</td>
+<td>点链接快速参与</td>
+<td>游客能玩、看展、猜词和聊天</td>
+<td>暂不主动推销。愿意创作时再引导注册。</td>
+</tr>
+</tbody></table></div>
+<p>把第一个完整场景设计成「周五画会」。主持人用小院模板换背景，导入中英词表后发出链接。观众不必付费或先注册，散场后主持人留下本周画作。下周换成海底主题，原来的展厅依旧可访问。<strong>同一批人回来办第二场</strong>，比单次打开游戏更能说明订阅价值。</p>
+<h3>参考价格与产品差别</h3>
+<ul>
+<li><a href="https://www.minecraft.net/en-us/realms/how-buy-realm">Minecraft Realms 购买说明</a>展示过 7.99 美元的月订阅，邀请者可以承担订阅费用。OurWorld 可以借鉴由组织者购买、朋友免订阅加入的方式。当前空房会销毁，不能宣传为全天在线的独立服务器。</li>
+<li><a href="https://hello.vrchat.com/vrchat-plus-faq">VRChat Plus 官方问答</a>列出美国月费 9.99 美元，并提供社交展示权益。OurWorld 的首批用户量与内容规模尚未验证，优先用扩容和作品管理试价。</li>
+<li>4.99 美元是一个可测的首发价格。两个参照产品只能说明市场上存在相近收费方式，无法证明本项目的付费率。首发不卖年费、终身会员、抽奖、排名、付费曝光或创作者交易分成。</li>
+</ul>
+</section><section id="s03"><h2><em>03</em>会员权益和容量口径</h2><p><strong>以下为首轮测试配额。</strong> 在容量改造和验收完成前，页面只显示「计划中」或「内测体验」，不接受预付款。</p>
+<div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>权益</th>
+<th>游客</th>
+<th>免费账号</th>
+<th>OurWorld Plus</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>每月价格</td>
+<td>免费</td>
+<td>免费</td>
+<td>4.99 美元，按月续订</td>
+</tr>
+<tr>
+<td>游玩、聊天、参观、多人猜词</td>
+<td>可用</td>
+<td>可用</td>
+<td>可用</td>
+</tr>
+<tr>
+<td>工坊、创作工具包、自定义皮肤和动作</td>
+<td>不开放</td>
+<td>可用</td>
+<td>可用</td>
+</tr>
+<tr>
+<td>同时发布的世界数</td>
+<td>0</td>
+<td>2 个世界</td>
+<td>8 个世界</td>
+</tr>
+<tr>
+<td>单个地图包</td>
+<td>无上传权限</td>
+<td>16 MiB</td>
+<td>32 MiB</td>
+</tr>
+<tr>
+<td>在线地图包总容量</td>
+<td>0</td>
+<td>32 MiB</td>
+<td>256 MiB</td>
+</tr>
+<tr>
+<td>可发布词集数</td>
+<td>0</td>
+<td>5 组</td>
+<td>30 组</td>
+</tr>
+<tr>
+<td>每组词条及中英同房</td>
+<td>可参加</td>
+<td>3–200 条，支持双语</td>
+<td>同免费账号</td>
+</tr>
+<tr>
+<td>公开及非公开世界</td>
+<td>按邀请与权限参观</td>
+<td>均可创建</td>
+<td>均可创建</td>
+</tr>
+<tr>
+<td>固定世界链接、同一世界更新、导出</td>
+<td>按访问权限使用链接</td>
+<td>全部支持</td>
+<td>全部支持</td>
+</tr>
+<tr>
+<td>历史版本自助恢复</td>
+<td>无</td>
+<td>更新前可手动导出</td>
+<td>每世界最近 3 个旧版本，最多保留 30 天</td>
+</tr>
+<tr>
+<td>房间人数、得分、匹配和推荐规则</td>
+<td>相同</td>
+<td>相同</td>
+<td>相同</td>
+</tr>
+</tbody></table></div>
+<p>“同时发布”指可以开房的已发布世界，包含公开和非公开世界。一个世界可以开多个房间，空房关闭后不释放世界名额。<strong>按保有量计费，不按每月上传次数计费</strong>。更新同一世界保留 ID 和分享链接，仅按新旧文件大小之差调整空间。撤下并移入限期归档后释放在线名额。管理页显示实际使用量、剩余额度、各文件大小及到期日。</p>
+<ul>
+<li>单图按服务器收到的完整 <code>.owmap</code> 文件计算，1 MiB 等于 1,048,576 字节。8 个 32 MiB 文件刚好用满 256 MiB。词集、画作和平台备份独立统计，不占用户的地图包配额。</li>
+<li>版本和归档分别设置后台预算。会员满额时，当前 8 个世界加每个 3 个旧版，单账号最多约 1 GiB 原包，未计归档、冗余和展品。普通主动撤下的世界最多暂存 2 个、保留 7 天，超额先提示导出和清理。降级归档单列，见第 05 节。</li>
+<li>防止以反复替换文件绕过成本控制。试点每账号每小时最多 10 次成功发布或更新、每日 30 次，失败请求另做速率限制。显示下次可试时间。先采样再调整，技术故障不计入成功次数。</li>
+<li>地图体积指文件字节。首发维持现有画布、总像素、对象数和绘画规则限制。所有人可进入达标的会员大图，不能要求访客也买会员。若 32 MiB 在低端设备上不稳定，先把大图权益留在免费实验，调整宣传和价格后再收费。</li>
+</ul>
+<h3>为何保留免费创作</h3>
+<p>本地实际打包的雾灯镇、千灯山城、听雨画室分别约 1.75、2.90、2.76 MiB。它们能说明官方样例的大小，无法说明玩家的需求。免费 16 MiB 足够体验现有工具。先收集 20 份真实作者地图，记录大小中位数、90 分位、制作耗时和第二次发布原因，再判断扩容的实际价值。不要为了制造付费需求把免费用户已经能上传的文件强行压小。</p>
+</section><section id="s04"><h2><em>04</em>从试玩到续费</h2><h3>让用户先完成一次活动</h3>
+<ol>
+<li><strong>访客</strong>从世界链接直接进入，界面提示可用本机语言参与。游客点击工坊或自定义皮肤时说明登录后能做什么，保留继续游玩。</li>
+<li><strong>新作者</strong>登录后得到一个可修改的示例小院、一份双语词表示例和三步指引。到作者实际发布才占用名额，本地试走和导出免费。</li>
+<li><strong>首次发布</strong>保留稳定的世界 ID，用当前环境地址生成世界页链接。临时站只在测试群内分发并注明有效期。正式站显示封面、作者名、包体和访问范围。公开世界无人时，可按权限新建房间。非公开链接只打开授权入口，不得仅凭世界 ID 绕过访问权限。非公开地图当前仅作者能开房，访客应使用有效房间邀请。</li>
+<li><strong>重复创作</strong>在工坊展示「已使用 2/2 个世界，18/32 MiB」。只有触发第三个世界、文件超过免费体积、词集超额或需要版本恢复时，展示对应的扩容建议。所有情况都保留导出、替换或返回编辑。</li>
+<li><strong>付费成功</strong>自动恢复原有上传步骤，服务端确认权益后再次校验并提交。上传尚未成功时不能显示「已发布」。若付款后仍无法交付，提供人工处理和退款入口。</li>
+<li><strong>续费</strong>在账号页持续展示权益使用情况、下次扣款日和取消入口。每月活动结束后向已同意接收通知的作者汇总世界访问、参与人数和最近可恢复版本。首版可只做站内提示。</li>
+</ol>
+<p><strong>具体提示文案</strong></p>
+<blockquote>
+<p>海底画展为 22 MiB，超过免费单图上限 16 MiB。Plus 支持单图 32 MiB，可同时发布 8 个世界。每月 4.99 美元，按月自动续订，可在账号页取消。你也可以先导出地图或压缩素材。</p>
+</blockquote>
+<blockquote>
+<p>Your exhibition is 22 MiB. Free accounts can upload up to 16 MiB per world. Plus supports 32 MiB per world and 8 published worlds for US$4.99 a month. It renews monthly until canceled. You can also export your work or reduce its size.</p>
+</blockquote>
+<p>正式结账应显示当地最终价格、税费、下一扣款日和降级规则。运营通知、订阅收据和营销邮件分开处理。账号不具备接收通知的能力时，先解决通知和客服渠道，再开放自动续订。</p>
+</section><section id="s05"><h2><em>05</em>取消、退款与作品保护</h2><div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>情况</th>
+<th>权益和数据处理</th>
+<th>用户能采取的操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>用户主动取消</td>
+<td>立即停止下一期续费，当前已付周期保留全部权益，发送取消确认。</td>
+<td>提前选择要保留的世界和词集，查看降级预览，随时导出。</td>
+</tr>
+<tr>
+<td>续费失败</td>
+<td>建议给 7 天宽限期，具体与渠道重试设置一致。宽限期间保留访问和导出，暂停扩容写入。</td>
+<td>更新付款方式、补缴或取消。已主动取消的用户不再发起扣款。</td>
+</tr>
+<tr>
+<td>周期结束或宽限期届满</td>
+<td>回到免费配额。优先保留用户指定的合规项目，否则按最近更新顺序保留最多 2 个合规世界、5 个词集。</td>
+<td>单图超过 16 MiB 的可压缩后重新发布。未选项目进入只读归档。</td>
+</tr>
+<tr>
+<td>超额作品只读归档</td>
+<td>从降级之日起保留 90 天，停止公开展示及新开房，保留导出。既有活动允许安全结束，违规内容除外。</td>
+<td>重新订阅后由用户选择恢复，或释放名额后按免费规格恢复。不自动改成公开。</td>
+</tr>
+<tr>
+<td>归档期末</td>
+<td>提前 30 天、7 天、1 天通知。清理前核对投递、保留要求和申请中的争议，先做可恢复演练。</td>
+<td>下载完整地图、展品清单、词集与说明。若尚未做好导出和通知，暂停自动清理及新增收费。</td>
+</tr>
+<tr>
+<td>重复扣款、权益未交付</td>
+<td>可核实的重复扣款全额退回。已收款未交付应优先修复，无法交付则原路退款。</td>
+<td>订单页提交申请，目标 2 个工作日内首次响应。其他情形遵守当地强制规则和渠道条款。</td>
+</tr>
+</tbody></table></div>
+<p>降级归档建议最多保留一整套会员在线作品及对应展品，每个账号合计 8 个世界、256 MiB 原包、30 个词集。反复升降级不重置已有归档时钟。空间不足时提供导出和清理选择，禁止静默覆盖。历史版本按原有 30 天到期，降级前可导出。系统备份和用户主动删除另定清除周期，并写入隐私说明。</p>
+<p><strong>老账号迁移</strong>先只读盘点每位作者的世界、字节、词集和作者归属。原有超额项目继续按原权限使用，允许等体积或更小的修订。新增超配额项目才提示扩容。页面解释存量保护及主动撤下后是否可复原。无法证明归属的旧游客内容进入人工核验，不凭昵称或相同邮箱合并。</p>
+</section><section id="s06"><h2><em>06</em>收款渠道与上线地区</h2><p><strong>先核实签约资格，再写支付接口。</strong> AWS 美国机房只能说明服务器位置。收款要以开发者真实居住地、主体类型、银行账户和经营内容为准。当前没有这些资料，无法断言哪个渠道一定能开通。全球可访问和全球都可购买应分开发布。</p>
+<div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>路线</th>
+<th>建议动作</th>
+<th>通过条件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>游戏交易服务商</td>
+<td>优先向 <a href="https://xsolla.com/general-terms">Xsolla</a> 咨询网页游戏、玩家上传内容、个人开发者和<a href="https://developers.xsolla.com/sell-subscriptions/integration-guide/get-started/">循环订阅</a>的支持情况。</td>
+<td>获得书面准入和报价，确认销售主体、税费代收范围、结算地、最低打款额、账期、退款、争议处理及用户账单名称。</td>
+</tr>
+<tr>
+<td>自行作为销售方</td>
+<td>对照 <a href="https://stripe.com/global">Stripe 开通地区</a>和<a href="https://stripe.com/legal/restricted-businesses">业务限制</a>，通过审核后再评估托管结账和订阅管理页。</td>
+<td>核实当地个人或企业资质，以及自行承担的间接税、开票、客服、汇兑和拒付责任。</td>
+</tr>
+<tr>
+<td>暂未获准</td>
+<td>使用免费邀请码模拟会员，无银行卡、无扣款、到期明确提醒。保留意向名单。</td>
+<td>渠道和本地经营合规确认完毕，完成测试订单、取消、退款和结算核对后才开收。</td>
+</tr>
+</tbody></table></div>
+<p>临近上线并确认正式域名后，再向候选渠道提交同一份材料。不得将另一项目的临时网址登记为正式商户网站。包含可访问域名、两分钟玩法演示、会员权益表、内容举报流程、隐私政策、退款与取消页面、客服邮箱、预计客单价与首批买家地区。明确项目允许玩家上传地图、绘画、皮肤和词集，首期没有提现、代币交易或创作者分账。逐一询问「4.99 美元本地卡、跨境卡和一次全额退款，各自净结算多少」。用报价更新测算表，不能用广告费率代替实际到账。</p>
+<p><a href="https://stripe.com/pricing">Stripe 的美国公开价格</a>列出符合条件的美国境内卡交易 2.9% 加 0.30 美元，<a href="https://stripe.com/billing/subscriptions/pricing">Billing 按量方案</a>另列 0.7%。这些只用于认识固定费对小额订阅的影响。跨境、换汇、税务和其他渠道可能不同。计划表采用单独设定的 6% 加 0.30 美元压力预算，未叠加上述报价。</p>
+<p><strong>计费流程</strong>由已登录账号发起，服务端选择固定商品和价格，使用托管结账。支付成功页只显示「正在确认」。服务端验签、核对订单归属和金额、按事件 ID 去重、回查有效订阅后发放权益。以实际付费截止时间为准，忽略过期的乱序消息。每日核对成功订单、退款、拒付和账号权益，提供人工修正记录。参考<a href="https://docs.stripe.com/webhooks">支付通知的签名、重复与顺序处理</a>。</p>
+</section><section id="s07"><h2><em>07</em>每份订阅能留下多少</h2><p>所有数字均为试算，可以在配套表格修改。用付费会员数乘标价得到标价月订阅额。另行记录到账、税款和收入确认，避免把三者混用。表中按新购及续订当月成功全额收费、每人每月一笔、当月结算模拟。未计支付渠道滞留款、所得税、实际法律服务和外包支出。</p>
+<div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>单份月费的去向</th>
+<th align="right">试算</th>
+<th>验证方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>未含代收税的标价</td>
+<td align="right">4.9900</td>
+<td>首轮只卖月费。含税地区用扣除代收税后的有效价格。</td>
+</tr>
+<tr>
+<td>支付、订阅和汇兑比例费</td>
+<td align="right">−0.2994</td>
+<td>按 6% 预留，取得对账单后替换。</td>
+</tr>
+<tr>
+<td>每笔固定费用</td>
+<td align="right">−0.3000</td>
+<td>渠道若不另收费就填 0。</td>
+</tr>
+<tr>
+<td>退款和争议准备</td>
+<td align="right">−0.1497</td>
+<td>预留标价的 3%，按实际损失重估。</td>
+</tr>
+<tr>
+<td>增量存储、备份及会员服务</td>
+<td align="right">−0.2000</td>
+<td>先做预算。按会员增量成本回填，不能重复扣除全站流量。</td>
+</tr>
+<tr>
+<td><strong>每份月贡献</strong></td>
+<td align="right"><strong>4.0409</strong></td>
+<td>尚须负担免费用户、服务器、全站流量和个人时间。</td>
+</tr>
+</tbody></table></div>
+<p><strong>共用期</strong>只计 OurWorld 额外产生的费用。示例将新增固定开支设为每月 0 美元，继续为超出套餐的流量留出预算。另一项目原有的主机和域名费用不计入。<strong>独立部署后</strong>暂按每月 35 美元，包括专用服务器、域名分摊、基础监控和备份。另留 120 美元启动预算，建议 60 美元用于原创示例与模板、40 美元用于双语活动素材、20 美元用于测试及杂项。此为可选预算上限，不含未询价的资质、法务和会计服务。表中把 120 美元全部计入独立部署当月，共用期不预付。</p>
+<p><strong>带宽是最需要观察的成本。</strong> 每次完整下载 32 MiB 地图，1,000 次合计约 31.25 GiB。若这些传输均额外计费，按假设每 GiB 0.09 美元约花 2.81 美元。10,000 次则约 28.13 美元，接近 7 份月贡献。应单独看热门世界带来的访客、重复下载和净成本。不要给一个订阅承诺无限流量或突然对作者加收超额账单。</p>
+<ul>
+<li>进入独立部署阶段时再按实测需求比较 <a href="https://aws.amazon.com/lightsail/pricing/">Lightsail</a> 还是 <a href="https://aws.amazon.com/ec2/pricing/on-demand/">EC2</a>。共用期只记录本项目流量与可归属的新增费用。独立后再查完整账单、套餐内传输量、快照、公网 IP、区域及计费单位。按同一口径把额外计费的字节折算为 GiB。价格示例不构成 AWS 报价。</li>
+<li>每月流量支出 = 含游客的月活人数 × 人均额外计费 MiB ÷ 1,024 × 每 GiB 实际单价。已包含的流量不能重复扣费。试算首年用 80 MiB 和 0.09 美元，正式经营按月校准。</li>
+<li>先做文件内容哈希和浏览器复用。公开包可测试缓存分发，非公开世界保持访问校验和受限缓存。监测大包首次进入耗时、失败率、同一版本重复下载率。试点设置月基础设施预算预警 50、75、100 美元，配合<a href="https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html">成本提醒</a>及应用内流量监控。达到最高档先暂停推广和新大包试用，保留已付权益和导出。</li>
+</ul>
+<h3>价格选择</h3>
+<div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>月费</th>
+<th align="right">每份月贡献</th>
+<th align="right">月活 2,200 时的现金保本人数</th>
+<th align="right">另计个人工时后</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>3.99 美元</td>
+<td align="right">3.1309 美元</td>
+<td align="right">17 人</td>
+<td align="right">208 人</td>
+</tr>
+<tr>
+<td><strong>4.99 美元</strong></td>
+<td align="right"><strong>4.0409 美元</strong></td>
+<td align="right"><strong>13 人</strong></td>
+<td align="right"><strong>161 人</strong></td>
+</tr>
+<tr>
+<td>5.99 美元</td>
+<td align="right">4.9509 美元</td>
+<td align="right">11 人</td>
+<td align="right">132 人</td>
+</tr>
+</tbody></table></div>
+<p>保本人数按「每月固定支出加全站流量，再除以每份月贡献」向上取整，不包含一次性启动费。工时版再计入每月 40 小时 × 15 美元。若人均额外计费流量从 80 升至 320 MiB，4.99 美元档的现金保本线从 13 人升到 24 人。<strong>这条线随访问量和账单变化。</strong></p>
+<p>首轮统一 4.99 美元。没有两批真实续费前，不同时测试多个价位。获得足够多新作者后，可分阶段向新用户测试 5.99 美元，在相近渠道和地区比较每 100 位首次触达作者的 60 天累计贡献、退款与续费。若其他指标相同，5.99 美元仍需保住原来约 81.6% 的付费人数才能持平。改价提前通知，保留存量用户原价，禁止根据个人资料随意定价。</p>
+</section><section id="s08"><h2><em>08</em>首年预算和风险区间</h2><p><strong>怎样推算订阅人数。</strong> 从第 4 个月起，假设每月首次出现明确扩容需求、看到真实价格且具有购买资格的独立创作者分别有 30、40、50、60、70、80、90、100、110 人。按账号去重，新购只计一次。期末会员 = 上月会员 ×（1 − 流失率）+ 当月首次触达 × 首购率。模型暂不计老用户重新激活和延迟转化。月活人数单独用于计算流量费。</p><figure><figcaption>基准情形下的月度经营结余 <small>美元，未扣个人工时</small></figcaption><div class="plot">0</b></span><small>1</small></div>0</b></span><small>2</small></div>-156</b></span><small>3</small></div>-24</b></span><small>4</small></div>-7</b></span><small>5</small></div>13</b></span><small>6</small></div>35</b></span><small>7</small></div>60</b></span><small>8</small></div>86</b></span><small>9</small></div>115</b></span><small>10</small></div>146</b></span><small>11</small></div>178</b></span><small>12</small></div></div><div class="axis">月份</div></figure>
+<div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>月次</th>
+<th align="right">月活玩家</th>
+<th align="right">首次触达作者</th>
+<th align="right">预计会员</th>
+<th align="right">标价月订阅额</th>
+<th align="right">月经营结余</th>
+<th align="right">累计结余</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>第 1 月</td>
+<td align="right">20</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">−0.14</td>
+<td align="right">−0.14</td>
+</tr>
+<tr>
+<td>第 2 月</td>
+<td align="right">40</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">−0.28</td>
+<td align="right">−0.42</td>
+</tr>
+<tr>
+<td>第 3 月</td>
+<td align="right">100</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">−155.70</td>
+<td align="right">−156.13</td>
+</tr>
+<tr>
+<td>第 4 月</td>
+<td align="right">500</td>
+<td align="right">30</td>
+<td align="right">3.6</td>
+<td align="right">17.96</td>
+<td align="right">−23.97</td>
+<td align="right">−180.09</td>
+</tr>
+<tr>
+<td>第 5 月</td>
+<td align="right">650</td>
+<td align="right">40</td>
+<td align="right">8.0</td>
+<td align="right">40.12</td>
+<td align="right">−7.08</td>
+<td align="right">−187.17</td>
+</tr>
+<tr>
+<td>第 6 月</td>
+<td align="right">800</td>
+<td align="right">50</td>
+<td align="right">13.2</td>
+<td align="right">66.05</td>
+<td align="right">12.86</td>
+<td align="right">−174.31</td>
+</tr>
+<tr>
+<td>第 9 月</td>
+<td align="right">1,500</td>
+<td align="right">80</td>
+<td align="right">32.6</td>
+<td align="right">162.88</td>
+<td align="right">86.35</td>
+<td align="right">6.90</td>
+</tr>
+<tr>
+<td>第 10 月</td>
+<td align="right">1,750</td>
+<td align="right">90</td>
+<td align="right">40.2</td>
+<td align="right">200.48</td>
+<td align="right">115.05</td>
+<td align="right">121.95</td>
+</tr>
+<tr>
+<td>第 12 月</td>
+<td align="right">2,200</td>
+<td align="right">110</td>
+<td align="right">56.5</td>
+<td align="right">282.15</td>
+<td align="right">178.02</td>
+<td align="right">445.51</td>
+</tr>
+</tbody></table></div>
+<p>人数保留小数是概率加权结果，金额按未取整人数计算。基准示例第 6 月起月度结余转正，第 9 月累计转正，第 5 月末资金缺口最大，约 187 美元。上线前可单独预留 <strong>500 美元运转资金</strong>，不含尚未报价的外部服务和生活费。月度回款若有延迟，应增加相应周转金。</p>
+<div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>假设情形</th>
+<th align="right">首购率</th>
+<th align="right">月流失率</th>
+<th align="right">第 12 月会员</th>
+<th align="right">第 12 月订阅额</th>
+<th align="right">全年标价收款</th>
+<th align="right">全年现金口径结余</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>保守</td>
+<td align="right">6%</td>
+<td align="right">15%</td>
+<td align="right">24.7</td>
+<td align="right">123.40</td>
+<td align="right">558.19</td>
+<td align="right">−101.02</td>
+</tr>
+<tr>
+<td>基准</td>
+<td align="right">12%</td>
+<td align="right">10%</td>
+<td align="right">56.5</td>
+<td align="right">282.15</td>
+<td align="right">1,233.08</td>
+<td align="right">445.51</td>
+</tr>
+<tr>
+<td>较好</td>
+<td align="right">18%</td>
+<td align="right">7%</td>
+<td align="right">92.2</td>
+<td align="right">460.33</td>
+<td align="right">1,968.03</td>
+<td align="right">1,040.67</td>
+</tr>
+</tbody></table></div>
+<p>这三种情形共用同一批访问和触达假设。即使较好情形也没覆盖全年 7,200 美元个人时间成本。基准扣除工时约 <strong>−6,754.49 美元</strong>。如果实际每月只有 10 位新作者触达，首购率 12%、流失率 10%，长期稳定会员数约 12 人。此时最优先的工作是增加持续创作的人数。</p>
+<p><strong>先检验获客假设。</strong> 基准第 12 月要有 110 位首次触达的作者，相当于当月 2,200 名活跃玩家的 5%。假设仅四分之一的新作者会用到扩容权益，单靠当月新增就需要约 440 名新作者。实际也可能来自前几个月的作者，因此要单独追踪首发月份和首次触达月份。这个目标对一个新社区相当高。若第 4 到第 12 月每月只有 10 位作者首次触达，其余假设不变，第 12 月约有 7.4 位会员，当月标价订阅额仅 36.68 美元，首年现金口径亏损约 383.96 美元。此时 500 美元预留已消耗约 77%，应先减少非必要支出，观察哪些社区能带来重复办展的作者。</p>
+<p><strong>如何使用配套表格。</strong> 先在「经营测算」填入共用期每月新增固定支出（C33）、共用月数（C34）、计划首次收费月份（C35）。共用期结束后的首月只做独立联调。若共用 5 个月，独立部署费计入第 6 月，最早第 7 月收费。若全年共用填 12，全年不产生独立部署费和真实订阅收入。月费、首购率、流失率和成本可另行调整。在 Forecast 第 6、7 行替换各月活跃与首次触达人数。模型会排除收费前的新购，延后的触达人数需自行重排。查看汇总的月贡献、全年结余和资金缺口。若未出现付费机会，触达填 0。没有测量时标为待核，不能把示例写成真实业绩。每月底另存一次输入快照，保留真实订单、账单与预测差异。</p>
+</section><section id="s09"><h2><em>09</em>先把全服容量改成可兑现的账号权益</h2><div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>当前项目证据</th>
+<th>直接影响</th>
+<th>收款前的交付要求</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>server/catalog.js</code> 的 MAP_LIMIT 为 64，启动按目录读取。现有 3 个内置世界。</td>
+<td>按当前内置数量最多剩 61 个发布位。8 位会员若各发满 8 个，就已超过余量。</td>
+<td>按作者和世界 ID 建索引，按需加载、分页查询。目录不能启动后静默忽略容量以外的世界。</td>
+</tr>
+<tr>
+<td><code>server/lantern.js</code> 同时最多处理 2 个上传，每次上传产生新 ID。</td>
+<td>大文件排队、更新占用新名额、旧链接失效。</td>
+<td>引入同 ID 修订、并发预留与原子提交。区分繁忙、配额耗尽、系统容量不足。给重试时间。</td>
+</tr>
+<tr>
+<td><code>shared/owmap.js</code>、<code>scripts/owmap.mjs</code>、工坊及服务端共同限制体积。</td>
+<td>单改一个常量会导致大图无法打包、恢复或让免费玩家加载。</td>
+<td>读包与打包采用 32 MiB 全局技术上限，写入按作者 16 或 32 MiB 判断。同步更新代理、工具包和双语错误提示。</td>
+</tr>
+<tr>
+<td>当前 PNG 总像素限制 16,777,216，地图 JSON 上限 64 KiB。</td>
+<td>原包变大与设备解码开销不成简单比例。</td>
+<td>继续验证像素、路径、资源、碰撞和对象数量。针对大图测试低端手机、网络中断和重启恢复。</td>
+</tr>
+<tr>
+<td><code>server/words.js</code> 全服上限 256 组，包含默认词集。</td>
+<td>9 位会员各用 30 组即超过现状。</td>
+<td>按作者记录配额，列表分页、搜索和撤回。房间进行中的题目保持原有快照。</td>
+</tr>
+<tr>
+<td><code>server/rooms.js</code> 全服最多 64 房，默认每房 20 人。</td>
+<td>配置相乘无法说明服务器可以稳定接待 1,280 人。</td>
+<td>世界和临时房间分开计量。先测绘画、聊天、换图、断线与房间回收，再决定邀请规模。</td>
+</tr>
+<tr>
+<td><code>server/auth.js</code> 已有账号和会话，地图与词集按 owner 归属。</td>
+<td>暂无订阅账本、退款和权益恢复逻辑。</td>
+<td>使用稳定内部账号关联订单，保留原归属。禁止以昵称、浏览器本地标识或邮箱文本授予权益。</td>
+</tr>
+</tbody></table></div>
+<h3>给开发者的实施顺序</h3>
+<ol>
+<li><strong>只读盘点和备份。</strong> 输出账号用量、无主作品、重复 ID、超限作品和实际文件大小。备份账号库、世界包、画作、词集及密钥，异机恢复后比对数量和文件校验值。迁移先演练，失败时可回滚。</li>
+<li><strong>作品管理。</strong> 固定世界 ID，修订记录另设版本号与内容哈希。上传新版本先校验、保留旧版、预览丢失的展位及挂画，再切换当前版本。房间使用创建时的快照，下一间房读新版。公开与非公开转换时失效旧缓存和邀请。</li>
+<li><strong>配额服务。</strong> 一个地方维护方案版本、名额、字节和词集上限。上传前预留，结束时核对实际字节、订阅状态和新旧差额，并发冲突回滚。失败、取消、超时要释放预留。前端只负责展示。区分全服资源告急与个人超额，前者不得展示升级按钮。</li>
+<li><strong>订单与权益。</strong> 最少记录内部账号、渠道客户及订阅 ID、价格版本、状态、有效期、取消标记、账单、退款、通知事件和操作日志。按渠道事件唯一键防止重复处理。保留暂停新购、暂停上传和恢复权益的独立开关。</li>
+<li><strong>容量预算。</strong> 对首批 20 位免费作者和 10 位会员，至少预留 120 个在线世界、400 组自建词集、3,200 MiB 在线原包。额外计入 7,680 MiB 会员历史版本、降级归档、临时文件、备份、官方资源和安全余量。该批次是容量验收样例，扩大邀请前按实际账号数重算。不能把试点资源当作对全年新增账号的承诺。</li>
+<li><strong>上线验收。</strong> 分别验证 16 MiB 与 32 MiB 边界及多 1 字节，最后 1 个名额同时上传、越权改包、网络重传、降级后读旧图、导出恢复、回调重放、退款、换设备、账号禁用和备份恢复。至少验证 20 人同时进入同一大图、多个房间同时作画和一次强制重启。所有订单都能核对，不出现重复扣费或跨账号访问。</li>
+</ol>
+</section><section id="s10"><h2><em>10</em>首批创作者从哪里来</h2><h3>完成环境隔离后再做三次邀请制实验</h3>
+<div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>实验</th>
+<th>具体做法</th>
+<th>记录什么</th>
+<th>下一步决策</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>像素画师小展</td>
+<td>先向熟悉的作者私下演示中英样例，累计邀请 10 位自愿报名的作者，用同一个小院模板布展。</td>
+<td>7 天内发布人数，卡在打包、素材或布置的步骤，每次辅导耗时。</td>
+<td>少于 5 人发布时暂停扩大招募，先改善模板和错误提示。</td>
+</tr>
+<tr>
+<td>双语画会</td>
+<td>与 3 位社群主持人各办一场 30 分钟活动，每场邀请 5–10 人。提供海洋、食物两套双语词集。</td>
+<td>有效入场、第一局完成率、语言误判、主持人是否预约第二场。</td>
+<td>有 2 位主持人愿意再办，才制作下一个主题包。</td>
+</tr>
+<tr>
+<td>一条链接回访</td>
+<td>在受邀小组内发送作品卡，附有期限的测试链接和下次活动时间。</td>
+<td>链接带来的真实参与者、7 天回访、访客中申请创作的人数。</td>
+<td>有点击无参与先修首次加载，有参与无回访先补活动节奏。</td>
+</tr>
+</tbody></table></div>
+<p>共用期根据授权范围小批量邀请，不公开推广临时网址。目标是累计观察 20 位成功发布的作者，承载不足时延长观察期。迁移至独立环境并确认可以公开招募后，再从 Discord 的像素画及独立开发社群、Reddit 允许展示作品的版块、itch.io 的开发日志和国内原创绘画社群开始。遵守社区发布规则，优先征得管理员和作者同意，禁止批量私信及擅自转载作品。</p>
+<p><strong>每周安排</strong>按个人每月 40 小时作为运营测算基准。常态每周约 5 小时用于产品和可靠性，2 小时用于创作者支持，1.5 小时用于活动，1.5 小时用于审核、对账和数据复盘。商业化改造阶段若明显超时，延后收费日期并上调工时预算。客服和审核连续两周超过每周 4 小时，先减少新邀请。</p>
+<p><strong>首批活动文案示例</strong></p>
+<blockquote>
+<p>这个周五，把你的三幅像素画挂进自己的小镇。我们提供一个能直接修改的展厅模板，朋友点开链接就能来逛，也可以一起玩中英双语你画我猜。小范围内测免费，欢迎带一位朋友一起体验。</p>
+</blockquote>
+<blockquote>
+<p>Bring three pieces of pixel art to Friday’s gallery night. Start with a ready-to-edit room, invite a friend by link, and play Draw &amp; Guess in English or Chinese. The closed playtest is free.</p>
+</blockquote>
+<p>每次活动结束只问三个问题。你在哪一步需要帮助？下次活动你会保留哪个世界？如果每月要付 4.99 美元，你会继续用哪个功能，也可能因为什么取消？把说愿意付款、实际触达限制、真实下单和再次续费分别记账。</p>
+</section><section id="s11"><h2><em>11</em>每周看什么，何时停止投入</h2><p><strong>核心指标为每周有效创作世界数。</strong> 一周内至少有两名不同于作者的有效访客，且有至少一场完成的多人画局，或有两位访客各停留满 3 分钟的世界。按世界 ID 去重，排除开发者测试、机器人和重复刷新。游客去重只能近似，尽量用短期匿名标识，避免为统计收集不必要的个人信息。</p>
+<div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>指标与计算方式</th>
+<th>首轮决策线</th>
+<th>未达标时的动作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>7 日首发率 = 入组后 7 天内成功首发的作者 ÷ 参加创作测试的作者</td>
+<td>先测 20 位，目标 ≥ 50%</td>
+<td>观察 5 次真实操作，优先修复首个放弃点。</td>
+</tr>
+<tr>
+<td>30 日复办率 = 首发后 30 天内再次办有效活动的作者 ÷ 已完成 30 天观察的首发作者</td>
+<td>20 位首发作者中 ≥ 8 位</td>
+<td>访谈未复办者，改善固定链接和活动复用。</td>
+</tr>
+<tr>
+<td>扩容需求 = 使用第三世界、大包或恢复的不同作者</td>
+<td>20 位首发作者中 ≥ 5 位</td>
+<td>若只有版本恢复有需求，把它放到定价页首位。</td>
+</tr>
+<tr>
+<td>首购率 = 当月完成首购的人数 ÷ 当月首次触达的合资格作者人数</td>
+<td>累计满 50 位首次触达后，目标 ≥ 10%</td>
+<td>低于 5% 先查结账失败和权益价值。样本不足先报告人数。</td>
+</tr>
+<tr>
+<td>首次续费率 = 首次到期后宽限期内成功续费人数 ÷ 已经历首次到期及宽限的订阅人数</td>
+<td>首批 20 位到期用户中 ≥ 14 位，扩大投放前争取 ≥ 17 位</td>
+<td>低于 14 位，暂停扩大付费获客，复盘为什么只用一次。</td>
+</tr>
+<tr>
+<td>全量月流失率 = 当月未续订的月初会员 ÷ 月初会员</td>
+<td>中期目标 ≤ 10%，另看主动取消及支付失败</td>
+<td>首次续费达到最低门槛也不代表可以达到财务模型假设。</td>
+</tr>
+<tr>
+<td>进入成功率与速度</td>
+<td>按设备和地区分组。可用网络内目标 ≥ 98%，首屏可操作时间 90 分位 ≤ 8 秒</td>
+<td>对大包先给出下载体积提示和轻量预览。连续两次不达标暂停扩大大图试点。</td>
+</tr>
+<tr>
+<td>退款、争议和错账</td>
+<td>每笔都核对。误扣、跨账号权益和作品丢失容忍度为零</td>
+<td>立即停新购，先恢复权益、处理退款和通知受影响用户。</td>
+</tr>
+</tbody></table></div>
+<p><strong>最小事件表</strong>记录进入世界、有效参与、首次试走、发布成功或失败原因、额度提示类型、结账开始、支付确认、权益实际使用、续费、取消原因、退款和归档导出。使用内部去标识账号、世界 ID、时间、语言、来源和设备类别做汇总。支付以服务端为准。分析日志不记录邮箱、验证码、邀请凭证、原始聊天或作品正文。</p>
+<p>先做自然增长。付费拉新试验至少等到两批续费数据稳定、日常现金连续三个月结余为正。每新会员获客成本 = 该渠道实际推广费 ÷ 归因的首付会员数。按基准流失率，前三个月预期贡献约 4.0409 ×（1 + 0.9 + 0.81）= 10.95 美元，尚未分摊流量。首轮获客成本内部上限暂定 6 美元，单渠道试验总额最多 30 美元，另行批准并记入当月支出。没有可归因订单时停止追加。</p>
+</section><section id="s12"><h2><em>12</em>未成年人、内容和付费风险</h2><p>每个地区单独核实可运营、可发行、可收款、数据处理和消费者保护要求。建议首轮邀请成年创作者和成年测试者，先开通满足准入条件的一个或两个地区。年龄声明不足以单独解决儿童隐私和安全问题。下表用于上线前排查，针对具体经营地和发行地的判断需由合适的专业人员确认。</p>
+<div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>风险</th>
+<th>首次收费前必须有的动作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>自动续订</td>
+<td>两种语言均清楚展示最终价格、频率、下一扣费日、取消、超额和退款规则。单独确认并留存条款版本和时间，账号内直接取消。美国市场核对 <a href="https://www.law.cornell.edu/uscode/text/15/8403">15 USC §8403</a> 及目标州要求。</td>
+</tr>
+<tr>
+<td>儿童与陌生人互动</td>
+<td>在公开招募前评估游戏受众、实际年龄信息和儿童数据处理。限制陌生人联系、提供屏蔽和举报，未完成相应保护前不向儿童营销。涉及美国 13 岁以下儿童时核对 <a href="https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions">FTC 儿童隐私指引</a>。</td>
+</tr>
+<tr>
+<td>跨境隐私</td>
+<td>只收必要账号与交易数据，列明美国托管、第三方登录和支付服务商，定义访问、更正、删除、导出和保存周期。针对欧盟用户评估 <a href="https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/application-gdpr_en">GDPR 适用范围</a>及跨境传输安排。</td>
+</tr>
+<tr>
+<td>玩家作品与版权</td>
+<td>作品归属、展示授权、下载边界写清楚。作者确认有发布权，单独取得宣传授权。提供侵权投诉、下架、申诉和复核。任何进入房间的人都可能保存地图内容，不能承诺非公开地图防复制。</td>
+</tr>
+<tr>
+<td>内容治理</td>
+<td>对地图、展品、昵称、皮肤、词集和聊天提供可定位的举报。公开推荐先人工审核，可执行隐藏、禁言、冻结上传和申诉。涉及欧盟时核对<a href="https://digital-strategy.ec.europa.eu/en/policies/digital-services-act">数字服务法适用要求</a>。付费资格不能绕过治理。</td>
+</tr>
+<tr>
+<td>账号与发信</td>
+<td>临时阶段不启用真实验证码。独立部署后再联调正式 Google 回调、换设备恢复和支持流程。若需要邮箱登录，可先用项目专用测试邮箱对受邀地址小范围验证，无需预先开通 SES。优先让支付渠道发送收据，准备可用的支持地址和站内通知。</td>
+</tr>
+<tr>
+<td>地区与品牌</td>
+<td>美国机房、中文界面及域名注册均不能单独判定发行资格。先核实真实经营地、目标地区的游戏发行和税务条件，再决定投放。对外投入前检索 OurWorld 名称、商标和域名冲突。</td>
+</tr>
+</tbody></table></div>
+<p>每周固定两次对账，举报每天查看。涉及紧急人身安全或明显严重违法内容时优先隔离和按当地要求处理。普通举报建议 24 小时内确认、72 小时内给出初步结果。无法维持时暂停新公开作品自动展示，缩小邀请范围。</p>
+</section><section id="s13"><h2><em>13</em>分阶段执行和验收清单</h2><p><strong>当前处于第 1 阶段。</strong> 现有域名和服务器属于另一项目，仅在获准范围内临时借用。前四阶段都不要求购买独立域名、开通专用服务器或发送真实验证码。仍可使用本地隔离环境完成开发。第 5 至 7 阶段安排在确定上线窗口之后，未达到条件就延长内测。</p>
+<div class="tbl" tabindex="0"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>工作内容</th>
+<th>进入下一阶段的条件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1　作品管理</td>
+<td>盘点世界、文件大小、词集与作者归属。做「我的世界」用量面板、原 ID 更新、撤下、导出和恢复。</td>
+<td>在本地用示例账号完成发布、更新、恢复。更新不多占名额，撤下可导出，其他作者不能改。</td>
+</tr>
+<tr>
+<td>2　创作与多人体验</td>
+<td>做小院模板、双语词集示例、世界链接和首发引导，验证进入、复办和游客限制。</td>
+<td>朋友可凭测试邀请游玩，作者能换展复用原世界。游客仍无法访问工坊或自定义皮肤。</td>
+</tr>
+<tr>
+<td>3　模拟会员</td>
+<td>按账号实现世界数量、字节数和词集配额，模拟开通、到期、降级、归档与恢复。用本地数据做并发及容量测试。</td>
+<td>2 个与 8 个世界、16 与 32 MiB 的边界验证通过。模拟会员不关联真实银行卡、邮件或扣款。</td>
+</tr>
+<tr>
+<td>4　定向免费内测</td>
+<td>在隔离的临时环境分批邀请熟悉的作者，验证中英同房、第二场活动和扩容使用。控制访问、备份、举报和下架。</td>
+<td>参照第 01 节检查复办与扩容需求，判断是否值得独立运营。若共用环境不足就减少同时测试人数，重负载测试留在本地。</td>
+</tr>
+<tr>
+<td>5　上线前准备独立环境</td>
+<td>确认对外名称、独立域名和本项目专用服务器预算。按实测用量选规格，设置 DNS、HTTPS/WSS、监控、备份和恢复。</td>
+<td>新旧环境可以并存。专用环境能独立重启、恢复和承载预定人数，不依赖另一项目。</td>
+</tr>
+<tr>
+<td>6　上线前接入正式账号与通知</td>
+<td>为正式域名配置 Google OAuth 和支持邮箱。若首发需要邮箱登录，此时再接验证码，测试双语邮件、限流、过期和重放。确认主体资质、条款和收款渠道。</td>
+<td>完成真实账号登录、退出、跨设备恢复和作品归属核对。验证码未准备好时可先保留 Google 与游客入口，订阅收据和必要通知另行验收。</td>
+</tr>
+<tr>
+<td>7　上线前迁移与试运行</td>
+<td>演练下方迁移方案，在新环境验证大图、故障恢复、支付沙箱、取消和退款。先用少量受邀用户跑完整流程。</td>
+<td>作品与权限一致，迁移和回退均已演练。收款准入、客服、数据治理及账单核对完成后才开真实月付。</td>
+</tr>
+<tr>
+<td>8　上线后小范围收费</td>
+<td>先观察 10 位真实付费用户，分批开放。对账、跟踪续费和支持工时。</td>
+<td>首次到期满 20 人后再判断续费表现。按第 11 节决定是否扩大招募，保留暂停新购能力。</td>
+</tr>
+</tbody></table></div>
+<h3>共用期间保护原项目</h3>
+<ul>
+<li><strong>入口隔离。</strong> 优先在已有域名下使用获准的独立测试子域和独立端口，沿用 HTTPS/WSS。当前接口从根路径访问 <code>/api/auth/</code>、<code>/api/city/</code> 和 <code>/ws-city</code>，登录 Cookie 作用路径为 <code>/</code>。仅把网页放进另一项目的子目录不能隔离这些路径。检查父域 Cookie 是否会发送给测试子域。无法隔离就继续本地测试。</li>
+<li><strong>数据隔离。</strong> OurWorld 单独使用进程或容器、数据目录、账号库、环境变量、日志和备份。不得复用另一项目的登录密钥、邮箱授权码、业务数据库或支付账户。临时环境不写入生产密钥，不能向公网开放模拟登录或测试提权接口。</li>
+<li><strong>账号与作品。</strong> 有独立的测试版 Google 配置时，仅给受邀账号开创作测试。未配置时，临时站只开放游客能玩的功能，账号与会员测试在隔离测试服完成。提前告知临时链接可能失效、哪些成果会保留，提醒作者保存原始地图与词表。</li>
+<li><strong>资源与退出。</strong> 先约定 CPU、内存、磁盘、带宽上限、测试时段和停用日期。先做一场 3–5 人的小局，原项目延迟、错误率或资源使用异常就暂停 OurWorld。不要在共用服务器上做满载压测或更改原项目的默认路由。停用前为作者留出导出时间。</li>
+</ul>
+<h3>正式迁移和回退</h3>
+<ol>
+<li><strong>先定范围。</strong> 默认只带走明确获准保留的作品和必要的归属数据。演示账号、临时会话、测试会员、模拟订单、临时邀请码和无关日志均不进入正式环境。没有迁移许可时在新环境重新注册、重新导入作者自行保存的作品。</li>
+<li><strong>保持归属可验证。</strong> 当前账号标识依赖登录提供方、用户标识和环境密钥，作品绑定内部 owner。更换密钥可能改变映射。迁移前用测试样本验证旧账号和新账号的绑定或重新认领流程。不能凭邮箱文本、昵称或前端自报身份转移作品。浏览器本地皮肤和画册不会随域名自动迁移，应提前提供导出和导入方法。</li>
+<li><strong>先演练再切换。</strong> 在新环境导入授权副本，逐项核对世界 ID、版本、展品、词集、可见性和作者权限。分享地址由当前站点和世界 ID 生成，禁止把临时域名写进包体或数据库。换址前告知测试者新入口，只有得到原项目许可才在临时子域保留短期跳转。</li>
+<li><strong>切换时仅保留一个写入端。</strong> 暂停旧测试站上传，做最后快照与差异比对，新站先只读验收。出现权限错误或数据缺失就停止切换，在新环境恢复备份。若临时环境仍获准使用，可恢复原有免费内测。新站已有真实订单后，故障时暂停新购并在独立环境回滚，禁止将订单或正式用户导回借用服务器。</li>
+<li><strong>退出共享资源。</strong> 确认验收和约定保留期结束后，只下线 OurWorld 自己的进程、测试回调、路由和凭据，按既定规则清理测试副本。逐项确认另一项目的访问、登录、数据及备份不受影响。</li>
+</ol>
+<h3>本周可以直接执行</h3>
+<ul>
+<li><input disabled="" type="checkbox"> 确认借用环境可用时间、资源上限及停用方式。没有独立测试入口时先在本地开发。</li>
+<li><input disabled="" type="checkbox"> 用样例账号做只读用量统计，显示每位作者的世界数量、总字节、最大单图和词集数。</li>
+<li><input disabled="" type="checkbox"> 选一张示例地图演练「发布、原 ID 更新、导出、撤下、恢复」，确认挂画和可见性保持正确。</li>
+<li><input disabled="" type="checkbox"> 用隔离测试账号验证免费与 Plus 两套配额，设计到期选择和降级预览。</li>
+<li><input disabled="" type="checkbox"> 准备第一批受邀作者的内测说明，标明免费、临时网址、作品保留范围和导出时间。</li>
+</ul>
+<p><strong>当前不用采购或开通服务。</strong> 先用一次成功的换展和一次完整的降级恢复，验证作者能否放心把作品放在 OurWorld。等产品和内测数据支持上线，再集中投入独立部署、正式登录与收款。</p>
+</section>
+</main><script>
+const sections=[...document.querySelectorAll('section')],links=[...document.querySelectorAll('aside nav a')];
+function highlight(){const n=sections.filter(s=>s.getBoundingClientRect().top<=95).length;links.forEach((l,i)=>l.toggleAttribute('aria-current',i===Math.max(n-1,0)))}
+window.addEventListener('scroll',highlight,{passive:true});highlight();
+</script></html>

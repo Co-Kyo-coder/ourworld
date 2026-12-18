@@ -2,6 +2,8 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'vite';
 import { createWorldServer } from '../server/world.js';
 
+try{process.loadEnvFile();}catch(error){if(error.code!=='ENOENT')throw error;}
+
 const city = process.argv.find(arg => arg.startsWith('--city='))?.slice(7);
 const gameUrl = 'http://localhost:5173/' + (city ? '?city='+encodeURIComponent(city) : '');
 const frontend = 'http://127.0.0.1:5173';

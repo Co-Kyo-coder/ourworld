@@ -2,33 +2,11 @@ import { createLens, outline } from './depth/lens.js';
 import { ChatBubbles } from './chat-bubbles.js';
 import { buildFixtures } from './fixtures.js';
 import * as T from 'three';
-import { AVATAR_COLORS, animatePlayer } from '../avatars.js';
-import { playerSprite } from '../skins.js';
-import { mapImages,unpackMap } from '../../shared/owmap.js';
-import { legacyScene } from './depth/legacy.js';
+import { AVATAR_COLORS } from '../avatar-art.js';
+import { animatePlayer, playerSprite } from '../avatars.js';
 import { atmosphere } from './effects.js';
-import { renderArt } from './paint.js';
+import { renderArt } from './pixel-editor.js';
 import { Stage } from './depth/stage.js';
-
-export function runtimeMap(map) {
-  return map.relief ? {...map,scene:legacyScene(map.relief)} : map;
-}
-
-export async function decodeScene(bytes) {
-  const {map,files}=unpackMap(bytes);
-  const assets = new Map();
-  await Promise.all(mapImages(map).map(async name=>{
-    const image = new Image();
-    const path = URL.createObjectURL(new Blob([files[name]],{type:'image/png'}));
-    try {
-      image.src=path;
-      await image.decode();
-      assets.set(name,image);
-    } catch { throw Error('无法读取地图图片 '+name); }
-    finally { URL.revokeObjectURL(path); }
-  }));
-  return {map:runtimeMap(map),assets};
-}
 
 function texture(image,pixel=false){
   const t=new T.Texture(image);
@@ -40,6 +18,21 @@ function texture(image,pixel=false){
 }
 function material(map,opacity=1){
   return new T.MeshBasicMaterial({map,transparent:true,depthTest:false,depthWrite:false,opacity});
+}
+
+function paintSlot({canvas,tex,slot},art){
+  // Clamp the outer paper pixels across any margin. Even a very wide slot
+  // needs just the original artwork and one extra pixel on each side.
+  const [w,h]=slot.size, side=Math.min(w,h);
+  const size=art.width+2;
+  canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#f8edda';
+  ctx.fillRect(0,0,size,size);
+  ctx.drawImage(art,1,1);
+  const scale=art.width/size/side;
+  tex.repeat.set(w*scale,h*scale);
+  tex.offset.set((1-tex.repeat.x)/2,(1-tex.repeat.y)/2);
 }
 
 // Project a geometry mask into the same UV space as its unclipped layer.
@@ -70,13 +63,15 @@ function footTexture(self){
 }
 
 export class CityScene {
-  constructor(canvas,labels,tick) {
+  constructor(canvas,labels,tick,selectPlayer) {
     this.labels=labels;
+    this.selectPlayer=selectPlayer;
     this.flat=new URLSearchParams(location.search).get('flat')==='1';
     this.renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false});
     this.renderer.setClearColor(0x101b26);
     this.scene=new T.Scene();
-    this.camera=new T.OrthographicCamera(-1,1,1,-1,1,200);
+    // Leave depth for tilted 3D props in otherwise flat maps.
+    this.camera=new T.OrthographicCamera(-1,1,1,-1,1,4000);
     this.geometry=new T.PlaneGeometry(1,1);
     this.players=new Map();
     this.bubbles=new ChatBubbles(this);
@@ -107,6 +102,9 @@ export class CityScene {
           slowFrames=0;this.resize();
         }
       }
+      if(!this.reduce.matches)this.effectsTime+=dt;
+      this.depth?.moving.update(this.effectsTime);
+      this.gameFrame?.step(dt);
       tick(dt);
       if(!this.me) return;
       // Throttle only painting in an unfocused window. Keep route progress,
@@ -133,7 +131,7 @@ export class CityScene {
     const fit=Math.min(this.w/width,this.h/height);
     const cover=Math.max(this.w/width,this.h/height);
     // On tall and ultrawide screens follow the player without losing the edges.
-    const target=this.overview?fit:cover*this.zoom;
+    const target=this.overview?fit:(this.gameFrame?Math.min(cover,this.w/(560*this.map.scale)):cover)*this.zoom;
     const factor=snap?1:1-Math.exp(-dt*10);
     this.ppu=snap?target:this.ppu+(target-this.ppu)*factor;
     const hx=this.w/(2*this.ppu), hy=this.h/(2*this.ppu);
@@ -141,7 +139,7 @@ export class CityScene {
     const lead=Math.min(hx*.38,Math.max(-hx*.38,(width/2-focus.x)*.93));
     const x=bound(focus.x+(hx<320?lead:0),hx,width),y=bound(focus.y-.28*hy,hy,height);
     const c=this.camera;
-    c.position.set(snap?x:c.position.x+(x-c.position.x)*factor,snap?-y:c.position.y+(-y-c.position.y)*factor,100);
+    c.position.set(snap?x:c.position.x+(x-c.position.x)*factor,snap?-y:c.position.y+(-y-c.position.y)*factor,2000);
     c.left=-hx;c.right=hx;c.top=hy;c.bottom=-hy;c.updateProjectionMatrix();
     this.left=c.position.x-hx;this.top=-c.position.y-hy;
   }
@@ -151,12 +149,41 @@ export class CityScene {
     el.style.top=Math.round((y-this.top)*this.ppu)+'px';
   }
   coords(x,y){return {x:x/this.ppu+this.left,y:y/this.ppu+this.top};}
+  playerAt(x,y){
+    if(this.players.size<2)return;
+    const ray=new T.Raycaster();
+    ray.setFromCamera({x:2*x/this.w-1,y:1-2*y/this.h},this.depth?.camera??this.camera);
+    const sprites=[...this.players.values()].map(player=>player.sprite);
+    const hits=ray.intersectObjects(sprites,false);
+    if(!this.depth)hits.sort((a,b)=>b.object.renderOrder-a.object.renderOrder);
+    for(const {object,uv} of hits){
+      const {map,alphaTest}=object.material;
+      if(!map.image)continue;
+      // Match the displayed animation frame, excluding transparent margins.
+      map.updateMatrix();
+      map.transformUv(uv);
+      if(!this.sample){
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=1;
+        this.sample=canvas.getContext('2d',{willReadFrequently:true});
+      }
+      this.sample.clearRect(0,0,1,1);
+      this.sample.drawImage(map.image,Math.floor(uv.x*map.image.width),Math.floor(uv.y*map.image.height),1,1,0,0,1,1);
+      if(this.sample.getImageData(0,0,1,1).data[3]<alphaTest*255)continue;
+      const player=this.players.get(object.userData.playerId);
+      if(!player||player.npc||player===this.me)return;
+      return player;
+    }
+  }
   setMap(map,assets,self){
+    this.gameFrame?.dispose();
+    this.gameFrame=null;
     this.bubbles.clear();
     for (const p of this.players.values()) this.drop(p);
     this.players.clear();
     this.me=null;
     this.depth?.dispose();this.depth=null;
+    this.fx=null;
     this.flatLens?.dispose();this.flatLens=null;
     this.renderer.shadowMap.enabled=false;
     this.scene.children.forEach(o=>o.material.dispose());
@@ -171,10 +198,10 @@ export class CityScene {
     if(map.scene&&!this.flat){
       this.frames=new Map();this.layers=[];
       for(const p of map.points){
-        if(!p.display)continue;
+        if(!p.display&&!p.slot)continue;
         const canvas=document.createElement('canvas'),tex=texture(canvas,true);
         this.textures.push(tex);
-        this.frames.set(p.id,{canvas,tex});
+        this.frames.set(p.id,{canvas,tex,slot:p.slot});
       }
       this.depth=new Stage(this,map.scene);
       return;
@@ -184,7 +211,9 @@ export class CityScene {
       const t=texture(img);
       this.textures.push(t);textures.set(path,t);
     }
-    this.plane({x:0,y:0,w:map.width,h:map.height},material(textures.get(map.background)),0);
+    for(const bg of map.backgrounds??[{x:0,y:0,w:map.width,h:map.height,src:map.background}]){
+      this.plane(bg,material(textures.get(bg.src)),0);
+    }
     this.layers=map.layers.map(l=>{
       const obj=this.plane(l,material(textures.get(l.src),l.opacity),l.frontY==null?3:10+l.frontY);
       if(l.clip)obj.geometry=clippedGeometry(l);
@@ -211,9 +240,14 @@ export class CityScene {
     if(this.depth)this.depth.picture(id,frame.tex,!!pixels);
     else frame.mesh.material.opacity=pixels?1:0;
     if(!pixels) return;
-    const {w,h}=this.map.points.find(p=>p.id===id).display;
     const c=document.createElement('canvas');
     renderArt(c,pixels);
+    if(frame.slot){
+      paintSlot(frame,c);
+      frame.tex.needsUpdate=true;
+      return;
+    }
+    const {w,h}=this.map.points.find(p=>p.id===id).display;
     const paint=frame.canvas;
     paint.width=Math.round(w);paint.height=Math.round(h);
     const ctx=paint.getContext('2d');
@@ -229,19 +263,23 @@ export class CityScene {
     p.label?.remove(); p.sprite.material.map.dispose();p.sprite.material.dispose();p.foot.material.dispose();
   }
   roster(list) {
+    list=list.filter(p=>!p.offline);
+    // The stairs acknowledgement precedes the roster with new neighbours' coordinates.
+    if(this.map.parts)list=list.filter(p=>p.id===this.self||(p.floor===this.map.id&&p.x!=null));
     const data=[...list,...(this.map.residents||[]).map((n,i)=>({
-      ...n,id:'npc'+i,npc:true,color:AVATAR_COLORS[n.style],skin:this.map.scene?.outfit
+      ...n,id:'npc'+i,npc:true,color:AVATAR_COLORS[n.style]
     }))];
     const ids=new Set(data.map(item=>item.id));
     for(const [id,p] of this.players) if(!ids.has(id)){this.drop(p);this.players.delete(id);}
     for(const item of data){
       const mine=item.id===this.self;
       let p=this.players.get(item.id);
-      if(p && (p.color!==item.color || p.skin!==item.skin || p.avatar?.sprite!==item.avatar?.sprite || p.name!==item.name)){
+      if(p && (p.color!==item.color || p.avatar?.hash!==item.avatar?.hash || p.avatar?.sprite!==item.avatar?.sprite)){
         this.drop(p);p=null;
       }
       if(!p){
         const sprite=playerSprite(item);
+        sprite.userData.playerId=item.id;
         sprite.children[0].visible=false;
         sprite.material.depthTest=sprite.material.depthWrite=false;
         this.scene.add(sprite);
@@ -255,8 +293,12 @@ export class CityScene {
         if(!item.npc){
           label=document.createElement('span');
           label.className='nameplate'+(mine?' mine':'');
-          label.dataset.skin=item.avatar?'custom':item.skin??'classic';
-          label.textContent=item.name;
+          label.dataset.skin=item.avatar?'custom':'builtin';
+          const name=document.createElement(mine?'span':'button');
+          name.textContent=item.name;
+          name.dir='auto';
+          if(!mine)name.onclick=()=>this.selectPlayer(item.id);
+          label.append(name);
           this.labels.append(label);
         }
         p={...item,sprite,foot,shadow,label,tx:item.x,ty:item.y,step:0};
@@ -269,6 +311,10 @@ export class CityScene {
           this.depth?.actor(p,0,this.effectsTime);
         }
       }else{
+        if(p.name!==item.name){
+          p.name=item.name;
+          if(p.label)p.label.firstChild.textContent=p.name;
+        }
         // Renaming an action or changing its speed can leave the PNG unchanged.
         p.avatar=item.avatar;
         if(!mine)Object.assign(p,{tx:item.x,ty:item.y,dir:item.dir});
@@ -284,7 +330,6 @@ export class CityScene {
     Object.assign(p,{tx:x,ty:y,dir});
   }
   draw(dt){
-    this.effectsTime+=this.reduce.matches?0:dt;
     const t=this.effectsTime, focus=this.me;
     for(const p of this.players.values()){
       if(!p.label)continue;

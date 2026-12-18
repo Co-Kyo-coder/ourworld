@@ -1,3 +1,4 @@
+import { seededRandom } from './random.js';
 import * as T from 'three';
 
 const TAU = Math.PI * 2;
@@ -56,8 +57,7 @@ function batch() {
 }
 
 export function peaks(group,parts,sites=[]) {
-  let s=81572;
-  const rnd=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);
+  const rnd=seededRandom(81572);
   const distant=batch(), banks=batch();
   const pick=tints=>tints[Math.floor(rnd()*tints.length)];
   const stone=[0x4c5965,0x505963,0x394955,0x4d525d,0x333f4c];

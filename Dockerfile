@@ -2,11 +2,11 @@ FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY index.html vite.config.js ./
+COPY index.html admin.html vite.config.js ./
 COPY src ./src
+COPY server/creator-view.js ./server/
 COPY shared ./shared
 COPY public ./public
-COPY docs/creator-kit ./docs/creator-kit
 RUN npm run build
 
 FROM node:24-alpine AS runtime
@@ -16,8 +16,10 @@ ENV PORT=3001
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
-COPY server ./server
+COPY server/*.js ./server/
 COPY shared ./shared
+COPY scripts/owmap.mjs ./scripts/
+COPY docs/creator-kit/*.md docs/creator-kit/Stitched.owmap docs/creator-kit/NightMill.owmap ./docs/creator-kit/
 RUN mkdir -p /app/server/data/maps && chown -R node:node /app/server/data
 USER node
 VOLUME ["/app/server/data/maps"]

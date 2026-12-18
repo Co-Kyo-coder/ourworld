@@ -1,3 +1,4 @@
+import { seededRandom } from './random.js';
 import * as T from 'three';
 
 const V=T.Vector3;
@@ -6,8 +7,7 @@ const TAU=Math.PI*2;
 
 // Repeated cast iron, snow caps and carpentry share geometry and draw calls.
 export function ironwork(group,components){
-  let seed=721;
-  const random=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+  const random=seededRandom(721);
   const parts=new Map();
   const cube=new T.BoxGeometry(), taper=new T.CylinderGeometry(.29,.5,1,8);
   const pole=new T.CylinderGeometry(.5,.5,1,8),cone=new T.CylinderGeometry(.015,.5,1,8);

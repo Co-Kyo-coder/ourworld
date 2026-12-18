@@ -36,7 +36,6 @@
       "transition": {"from":747.4,"to":950.2,"pitch":42,"distance":21.25,"lift":0.93,"zOffset":0.51}
     },
     "slopes": [{"axis":"y","from":464,"to":308,"rise":1.5},{"axis":"y","from":776,"to":880,"rise":-0.6}],
-    "outfit": "winter",
     "actorScale": 1.11,
     "hints": ["board","boat","portal"],
     "markers": [

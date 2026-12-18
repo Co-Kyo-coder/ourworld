@@ -1,20 +1,26 @@
+import { t } from '../i18n.js';
 import { bearing } from '../../shared/protocol.js';
 import { canWalk } from '../../shared/owmap.js';
+import { onLanding } from '../../shared/stitch.js';
 import { findPath } from './path.js';
 import { $, el, toast, button } from './hud.js';
 
 const dirs={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-export function walker(scene,{send,use,blocked}){
+const canCross=(g,p)=>onLanding(p,g.rect)&&canWalk(g.destination,p.x,p.y);
+export function walker(scene,{send,use,blocked,stairs,switching}){
   const keys=new Set(), pins=[];
   const canvas=$('#world'), action=$('#interact'), goal=$('#goal');
   let route=[],onArrival,nearest,lastSend=0,dirty=false;
-  let touch;
+  let touch,tappedPlayer,replanIn=0;
+  const movingTarget=q=>q.matchScreen?q:scene.depth?.moving?.targets.get(q);
+  const target=q=>movingTarget(q)??q;
   function stop(){
     keys.clear();route=[];onArrival=null;touch=null;goal.hidden=true;
   }
-  function pinsForMap(){
-    stop();
+  function pinsForMap(continuing=false){
+    if(!continuing)stop();
+    route=[];onArrival=null;dirty=false;goal.hidden=true;
     nearest=null;action.hidden=true;pins.length=0;$('#pins').replaceChildren();
     for(const p of scene.map.points){
       const b=button('',()=>moveTo(p,true),'pin '+p.kind);
@@ -23,18 +29,38 @@ export function walker(scene,{send,use,blocked}){
       b.style.animationDelay=(-pins.length*.39)+'s';
       $('#pins').append(b);pins.push([p,b]);
     }
+    for(const gate of scene.map.gates??[]){
+      const b=button('↕',()=>takeStairs(gate),'pin stairs');
+      b.title=t('楼梯 · {name}',{name:gate.label});
+      b.setAttribute('aria-label',b.title);
+      $('#pins').append(b);pins.push([gate,b]);
+    }
     // A keypress can arrive before the first animation callback on room
     // changes. Resolve arrival actions and the projected pin locations now.
     previewPoints();
   }
+  function sendPosition(now=performance.now()){
+    const {x,y,dir}=scene.me;
+    send({type:'move',x,y,dir,floor:scene.map.id});
+    dirty=false;lastSend=now;
+  }
+  function takeStairs(gate){
+    if(!scene.me||switching())return;
+    if(!canCross(gate,scene.me))return moveTo(gate);
+    if(dirty)sendPosition();
+    stairs(gate.to);
+  }
   function moveTo(q,interact=false){
-    if(!scene.me)return;
+    if(!scene.me||q.removed)return;
     stop();
     scene.overview=false;
-    if(interact && dist(scene.me,q)<=q.r) return use(q);
-    const path=findPath(scene.map,scene.me,q);
-    if(!path) return toast('这里走不到，试试旁边的石板路');
+    const moving=movingTarget(q);
+    const destination=moving??q;
+    if(interact && dist(scene.me,destination)<=q.r) return use(q);
+    const path=findPath(scene.map,scene.me,destination,moving?q.r:undefined);
+    if(!path) return toast(t('这里走不到，试试旁边的石板路'));
     route=path;
+    replanIn=.3;
     if(interact)onArrival=q;
     goal.hidden=!route.length;
   }
@@ -42,8 +68,14 @@ export function walker(scene,{send,use,blocked}){
     const {me,map}=scene;
     let found;
     for(const [p,b] of pins){
-      const d=dist(p,me);
-      if(d<=p.r&&(!found||d<dist(found,me)))found=p;
+      if(p.kind==='board'&&scene.gameFrame){b.hidden=true;continue;}
+      if(p.kind==='stairs'){
+        const pos=scene.position(b,p.x,p.y);
+        b.hidden=!!pos?.behind;
+        continue;
+      }
+      const d=dist(target(p),me);
+      if(d<=p.r&&(!found||d<dist(target(found),me)))found=p;
       const hints=scene.depth?.hints;
       b.hidden=!!(hints && !hints.has(p.kind) && !p.fixture && !scene.overview && d>p.r*1.5);
       if(b.hidden)continue;
@@ -57,6 +89,9 @@ export function walker(scene,{send,use,blocked}){
         scene.position(b,x,y);
       }
     }
+    const screen=scene.gameFrame?.point;
+    if(screen&&dist(screen,me)<=screen.r&&(!found||dist(found,me)>64))found=screen;
+    action.title=found?.title??'';
     if(nearest!==found){
       nearest=found;
       if(found) {
@@ -85,8 +120,27 @@ export function walker(scene,{send,use,blocked}){
   }
   function tick(dt){
     const p=scene.me;
+    if(switching())return;
     const {x,y}=p;
-    if(blocked())stop();
+    if(blocked()||onArrival?.removed)stop();
+    // Follow the ground projection, never the airborne model's height. Avoid
+    // running a full path search every frame for small, idle oscillations.
+    const moving=onArrival&&movingTarget(onArrival);
+    if(moving){
+      replanIn-=dt;
+      if(dist(p,moving)<=onArrival.r)route=[];
+      else if(!route.length || (replanIn<=0&&dist(route.at(-1),moving)>onArrival.r)){
+        const next=findPath(scene.map,p,moving,onArrival.r);
+        if(!next){
+          stop();
+          toast(t('这里走不到，试试旁边的石板路'));
+        }else{
+          route=next;
+          replanIn=.3;
+          goal.hidden=!route.length;
+        }
+      }
+    }
     if(keys.size||touch?.drag){
       let dx=0,dy=0;
       for(const k of keys){dx+=dirs[k][0];dy+=dirs[k][1];}
@@ -101,22 +155,38 @@ export function walker(scene,{send,use,blocked}){
         else {p.x+=dx*left/step;p.y+=dy*left/step;break;}
       }
     }
+    // A long frame can span the whole landing. Stop on it, without moving
+    // the player to an artificial spawn or bouncing back on the next frame.
+    let crossing;
+    if(scene.map.gates?.length&&(x!==p.x||y!==p.y)){
+      const n=Math.ceil(Math.hypot(p.x-x,p.y-y)/2);
+      for(let i=1;i<=n;i++){
+        const q={x:x+(p.x-x)*i/n,y:y+(p.y-y)*i/n};
+        crossing=scene.map.gates.find(g=>canCross(g,q)&&!canCross(g,{x,y}));
+        if(crossing&&canWalk(scene.map,q.x,q.y)){Object.assign(p,q);break;}
+        crossing=null;
+      }
+    }
     p.moving=p.x!==x||p.y!==y;
     if(p.moving){
       p.sprite.userData.pose=null;
       p.dir=bearing(p.x-x,(p.y-y)/.72);
       dirty=true;
     }
+    if(moving&&onArrival&&dist(p,moving)<=onArrival.r)route=[];
     const now=performance.now();
-    if(dirty&&(!p.moving||now-lastSend>61||!route.length&&onArrival)){
-      send({type:'move',x:p.x,y:p.y,dir:p.dir});
-      dirty=false;lastSend=now;
+    if(dirty&&(crossing||!p.moving||now-lastSend>61||!route.length&&onArrival))sendPosition(now);
+    if(crossing){
+      route=[];onArrival=null;goal.hidden=true;
+      stairs(crossing.to);
+      return;
     }
     if(!route.length){
       goal.hidden=true;
       if(onArrival){
-        const q=onArrival;onArrival=null;
-        if(dist(p,q)<=q.r)use(q);
+        const q=onArrival;
+        if(dist(p,target(q))<=q.r){onArrival=null;use(q);}
+        else if(!moving)onArrival=null;
       }
     }
     scene.align(false,dt);
@@ -143,6 +213,7 @@ export function walker(scene,{send,use,blocked}){
   },{passive:false});
   canvas.oncontextmenu=e=>{if(scene.depth)e.preventDefault();};
   canvas.onpointerdown=e=>{
+    tappedPlayer=null;
     if(blocked()||!scene.me)return;
     if(!e.isPrimary){
       if(e.pointerType!=='touch'||!scene.depth||!touch||touch.pair)return;
@@ -179,12 +250,28 @@ export function walker(scene,{send,use,blocked}){
     }
   };
   canvas.onpointercancel=()=>touch=null;
+  // Wait for the completed click so a touch's synthesized mouse events
+  // cannot land inside the newly opened dialog or steal input focus.
+  canvas.onclick=()=>{
+    if(tappedPlayer&&!blocked())scene.selectPlayer(tappedPlayer);
+    tappedPlayer=null;
+  };
   canvas.onpointerup=e=>{
     if(touch?.pair){touch=null;return;}
     if(touch?.id!==e.pointerId)return;
     const click=!touch.drag&&!touch.orbit;
     touch=null;
     if(!click)return;
+    const player=e.button===0&&scene.playerAt(e.clientX,e.clientY);
+    if(player){
+      stop();
+      tappedPlayer=player.id;
+      return;
+    }
+    if(scene.gameFrame?.hit(e.clientX,e.clientY)){
+      stop();
+      return use(scene.gameFrame.point);
+    }
     if(scene.depth){
       const q=scene.depth.pick(e.clientX,e.clientY);
       if(q?.site)moveTo(q.site,true);
@@ -218,5 +305,5 @@ export function walker(scene,{send,use,blocked}){
   });
   addEventListener('keyup',e=>keys.delete(e.code));
   addEventListener('blur',stop);
-  return {tick,stop,pinsForMap,moveTo,zoom,rotate};
+  return {tick,stop,pinsForMap,moveTo,takeStairs,zoom,rotate};
 }

@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Amazon Linux 2023, run as ec2-user. Only manage the OurWorld unit.
+set -euo pipefail
+app=/var/www/html/ourworld
+history=/var/www/.ourworld-releases
+envfile=/etc/ourworld/ourworld.env
+unit=/etc/systemd/system/ourworld.service
+data=/var/lib/ourworld/maps
+site=/etc/nginx/conf.d/ourworld.conf
+archive="$HOME/ourworld-ec2.tar.gz"
+export PATH="/opt/ourworld-node24/bin:$PATH"
+action=${1:-help}
+fail() { echo "$*" >&2; exit 1; }
+health() {
+  curl -fsS --max-time 4 http://127.0.0.1:3001/api/health |
+    node -e 'const s=JSON.parse(require("fs").readFileSync(0)); if(!s.ok || s.service!=="ourworld-city") process.exit(1); console.log("OurWorld OK")'
+}
+case "$action" in
+  status) exec sudo -n systemctl status ourworld --no-pager -l ;;
+  logs) exec sudo -n journalctl -u ourworld -n 60 -f ;;
+  check) health; exec sudo -n -u ourworld /opt/ourworld-node24/bin/node "$app/deploy/ec2/check-site.mjs" ;;
+  list) sudo -n find "$history" -mindepth 2 -maxdepth 2 -type d -name previous -printf '%P\n' | cut -d/ -f1 | sort -r; exit ;;
+  start|stop|restart|install|update|rollback) ;;
+  *) echo "ow start | stop | restart | status | logs | check | install | update | list | rollback RELEASE_ID"; exit 2 ;;
+esac
+
+(( EUID != 0 )) || fail "请使用 ec2-user 运行 ow，不要加 sudo。"
+exec 9>"$HOME/.ourworld.lock"
+flock -n 9 || fail "另一个 OurWorld 操作正在进行。"
+case "$action" in
+  start|stop|restart) sudo -n systemctl "$action" ourworld; exit ;;
+esac
+
+sudo -n test -s "$envfile" || fail "缺少 OurWorld 环境配置。"
+sudo -n test -d "$app" && sudo -n test ! -L "$app" || fail "需要真实的部署目录 $app"
+sudo -n test ! -L "$history" || fail "备份路径不能是符号链接。"
+sudo -n install -d -o root -g root -m 0700 "$history"
+[[ $(sudo -n stat -c %d "$app") == $(sudo -n stat -c %d "$history") ]] || fail "需要同一文件系统才能切换目录。"
+if [[ $action == install ]]; then
+  occupied=$(sudo -n find "$app" -mindepth 1 -maxdepth 1 -print -quit)
+  [[ -z $occupied ]] && sudo -n test ! -e "$unit" && sudo -n test ! -e "$data" ||
+    fail "已有程序、服务或存档，首次安装已取消。"
+else
+  sudo -n test -s "$unit" && sudo -n test -s "$app/server/index.js" && sudo -n test -d "$data" &&
+    sudo -n test ! -L "$data" && sudo -n test ! -e "$app/server/data" ||
+    fail "当前部署不符合独立存档布局，请先核对服务和数据目录。"
+fi
+
+if [[ $action == rollback ]]; then
+  [[ ${2:-} =~ ^[0-9]{8}-[0-9]{6}-[a-zA-Z0-9]{6}$ ]] || fail "请从 ow list 选择备份编号。"
+  previous="$history/$2/previous"
+  sudo -n test -s "$previous/server/index.js" || fail "此编号没有旧程序。"
+  echo "仅切回程序，保留当前数据。确认旧版兼容当前数据库后输入 YES"
+  read -r answer
+  [[ $answer == YES ]] || fail "已取消。"
+else
+  cd "$HOME"
+  digest=$(awk 'NR==1 {print $1}' "$archive.sha256")
+  [[ $digest =~ ^[a-f0-9]{64}$ ]] || fail "校验文件无效。"
+  printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
+  stage=$(mktemp -d "$HOME/.ourworld-stage.XXXXXXXX")
+  trap 'cd "$HOME" && rm -rf -- "$stage"' EXIT
+  cd "$stage"
+  tar -xzf "$archive" --no-same-owner --no-same-permissions
+  for file in dist/index.html dist/admin.html server/index.js scripts/owmap.mjs docs/creator-kit/AVATAR.md package-lock.json deploy/ec2/ourworld.service; do
+    [[ -s $file ]] || fail "发布包缺少 $file"
+  done
+  [[ ! -e server/data && ! -e .env ]] || fail "不能发布含存档或密钥的目录。"
+  npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+  node --check server/index.js
+  node --input-type=module -e 'await import("./server/world.js")'
+fi
+
+if [[ $action == install ]]; then
+  if ! id ourworld >/dev/null 2>&1; then
+    sudo -n useradd --system --user-group --no-create-home --home-dir /var/lib/ourworld --shell /sbin/nologin ourworld
+  fi
+  sudo -n systemd-analyze verify deploy/ec2/ourworld.service
+fi
+slot=$(sudo -n mktemp -d "$history/$(date -u +%Y%m%d-%H%M%S)-XXXXXX")
+echo "本次操作目录 $slot"
+if [[ $action == rollback ]]; then
+  sudo -n cp -a "$previous" "$slot/next"
+else
+  sudo -n install -d -m 0750 "$slot/next"
+  sudo -n cp -R dist server shared scripts docs deploy node_modules package.json package-lock.json "$slot/next/"
+  sudo -n chown -R root:ourworld "$slot/next"
+  sudo -n chmod -R u=rwX,g=rX,o= "$slot/next"
+fi
+
+if [[ $action == install ]]; then
+  sudo -n mv -T "$slot/next" "$app"
+  sudo -n install -m 0644 "$app/deploy/ec2/ourworld.service" "$unit"
+  sudo -n systemctl daemon-reload
+  sudo -n systemctl enable --now ourworld
+else
+  # Until the new program starts, the previous program can still use the unchanged data.
+  resume=0
+  if sudo -n systemctl is-active --quiet ourworld; then resume=1; fi
+  recover() {
+    trap - ERR INT TERM HUP
+    if ! sudo -n test -d "$app"; then sudo -n mv -T "$slot/previous" "$app"; fi
+    if (( resume )); then sudo -n systemctl start ourworld; fi
+    fail "切换中止，请用 ow status 检查原服务。"
+  }
+  sudo -n systemctl stop ourworld
+  trap recover ERR INT TERM HUP
+  sudo -n tar -cf "$slot/backup.tar" -C / "${data#/}" "${envfile#/}" "${unit#/}" "${site#/}"
+  sudo -n mv -T "$app" "$slot/previous"
+  sudo -n mv -T "$slot/next" "$app"
+  trap - ERR INT TERM HUP
+  echo "旧版程序备份编号 ${slot##*/}"
+  sudo -n systemctl start ourworld
+fi
+for attempt in {1..15}; do
+  if health 2>/dev/null; then echo "请用 ow check 验证 HTTPS 和 WebSocket。"; exit 0; fi
+  sleep 1
+done
+fail "本机健康检查失败，请用 ow logs 检查。数据未自动回退。"

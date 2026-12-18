@@ -1,10 +1,10 @@
+import { seededRandom } from './random.js';
 import * as T from 'three';
 
 // Irregular snow-covered boughs. Each crown is a stack of separate whorls
 // with three cross planes so they still have volume from the stairs.
 export function firs(group){
-  let seed=87212;
-  const random=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+  const random=seededRandom(87212);
   const atlas=new Uint8Array(128*128*4);
   const ice=[0x6e93b8,0x91aec9,0xbad1e0,0xe5eef0,0xf9fbff];
   const needles=[0x101c2a,0x152c39,0x193e49,0x305960,0x476e73];

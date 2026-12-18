@@ -1,123 +1,76 @@
+import { t } from '../i18n.js';
 import { MAX_MAP_BYTES } from '../../shared/owmap.js';
-import { CHOICES, SET_NAME_LIMIT, SET_SIZE_LIMIT, WORD_LIMIT, splitWords, validateWordSet } from '../../shared/word-sets.js';
-import kitUrl from '../../docs/creator-kit/OurWorld-Creator-Kit-v1.zip?url';
-import { decodeScene } from './scene.js';
-import { listMaps, listWordSets, publishMap, publishWordSet } from './catalog.js';
+import { buildLayout,MAIN } from '../../shared/stitch.js';
+import { wordForm } from './word-form.js';
+import { decodeScene } from './maps.js';
+import { musicEditor } from './music-editor.js';
+import { publishMap, publishWordSet } from './catalog.js';
+import { creationList } from './creations.js';
 import { mapField } from './travel.js';
 import { el, icon, button, row, filePicker, toast } from './hud.js';
 
-function creations(token){
-  const list=el('div',null,'creation-list');
-  const maps=button('我的地图',()=>show('maps'));
-  const sets=button('我的词集',()=>show('sets'));
-  const tabs=row(maps,sets);
-  tabs.classList.add('split-tabs');
-  let selected='maps',revision=0;
-  async function show(key){
-    selected=key;
-    const current=++revision,isMap=key==='maps';
-    maps.setAttribute('aria-pressed',String(isMap));
-    sets.setAttribute('aria-pressed',String(!isMap));
-    list.replaceChildren(el('small','正在读取…'));
-    try{
-      const items=await (isMap?listMaps(token):listWordSets(token));
-      if(revision!==current)return;
-      list.replaceChildren();
-      for(const item of items.filter(item=>item.owner).reverse()){
-        const info=isMap?(item.visibility==='private'?'非公开':'公开')+' · '+item.id:item.count+' 个词 · 公开';
-        const card=row(el('b',item.name),el('small',info));
-        card.insertAdjacentHTML('afterbegin',icon(isMap?'pin':'album'));
-        list.append(card);
-      }
-      if(!list.childElementCount)list.append(el('small',isMap?'还没有上传地图。':'还没有提交词集。'));
-      list.append(el('small',isMap?'开房请到「导航」里的「房间与地图」。':'房主可以在「你画我猜」里选择词集。'));
-    }catch{
-      if(revision===current)list.replaceChildren(button('读取失败，点击重试',()=>show(selected)));
-    }
-  }
-  show(selected);
-  return {tabs,list,show};
-}
-
-function wordForm(submit){
-  const form=el('form',null,'creation-form');
-  const name=el('input'),words=el('textarea'),count=el('small'),message=el('small');
-  name.placeholder='例如　海底世界';
-  name.maxLength=SET_NAME_LIMIT;
-  name.required=true;
-  words.rows=4;
-  words.maxLength=6000;
-  words.placeholder='海星、鲸鱼、水母';
-  words.required=true;
-  const field=el('label','词集名称');
-  field.append(name);
-  const entries=el('label','词条');
-  entries.append(words);
-  message.setAttribute('role','alert');
-  message.className='form-error';
-  const save=el('button','发布词集','gold');
-  function update(){
-    count.textContent='去重后 '+splitWords(words.value).length+' / '+SET_SIZE_LIMIT+' 个词';
-    message.textContent='';
-  }
-  form.oninput=update;
-  update();
-  form.append(field,entries,el('small','每行一个词，或用逗号、顿号分隔。至少 '+CHOICES+' 个不同的词，每个最多 '+WORD_LIMIT+' 个字符。发布后所有玩家都能选用。'),
-    message,row(count,save));
-  form.onsubmit=async e=>{
-    e.preventDefault();
-    save.disabled=name.disabled=words.disabled=true;
-    try{
-      await submit(validateWordSet({name:name.value,words:splitWords(words.value)}));
-      form.reset();
-      update();
-    }catch(error){message.textContent=error.message;}
-    finally{save.disabled=name.disabled=words.disabled=false;}
-  };
-  return form;
-}
-
-export function showWorkshop(open,token,onPreview){
-  const body=open('创作工坊','shop');
-  const mine=creations(token);
+export function showWorkshop(context,onPreview){
+  const {open,id,expired}=context;
+  const body=open(t('创作工坊'),'shop');
   const actions=el('div',null,'workshop-links');
-  const picker=filePicker('上传地图','.owmap',prepare);
+  actions.classList.add('workshop-actions');
+  const picker=filePicker(t('上传地图'),'.owmap',prepare);
   const upload=picker.firstChild;
-  const words=button('提交词集',()=>display(form.hidden?form:null));
+  const words=button(t('提交词集'),()=>display(form.hidden?form:null));
+  const characterPanel=el('section',null,'creation-form character-upload');
+  const character=button(t('上传角色'),()=>display(characterPanel.hidden?characterPanel:null));
   const mapPanel=el('section',null,'creation-form');
   const status=el('small',null,'creation-status');
   status.setAttribute('role','status');
-  const form=wordForm(async set=>{
-    upload.disabled=words.disabled=true;
+  const form=wordForm(async(set,visibility)=>{
+    upload.disabled=words.disabled=character.disabled=true;
     try{
-      await publishWordSet(token,set);
-      complete('sets','词集「'+set.name+'」已发布，所有玩家都可以选用。');
-    }finally{upload.disabled=words.disabled=false;}
+      await publishWordSet(id,set,visibility);
+      complete('sets',visibility==='private'?t('词集「{name}」已保存为非公开。',{name:set.name}):
+        t('词集「{name}」已发布，所有玩家都可以选用。',{name:set.name}));
+    }catch(error){
+      if(error.status===401 && actions.isConnected)expired();
+      throw error;
+    }finally{upload.disabled=words.disabled=character.disabled=false;}
   });
-  const kit=button('下载创作工具包',()=>{
+  const kit=button(t('下载创作工具包'),()=>{
     const link=el('a');
-    link.href=kitUrl;
+    link.href='/api/city/creator-kit';
     link.download='OurWorld-Creator-Kit-v1.zip';
     link.click();
   });
-  for(const [item,symbol] of [[upload,'pin'],[words,'album'],[kit,'copy']]){
+  for(const [item,symbol] of [[upload,'pin'],[words,'album'],[character,'smile'],[kit,'copy']]){
     item.insertAdjacentHTML('afterbegin',icon(symbol));
   }
-  actions.append(picker,words);
-  body.append(actions,mapPanel,form,status,el('h3','我的创作'),mine.tabs,mine.list,kit,
-    el('small','工具包内含 .owmap 样例和制作说明。清除浏览器数据会丢失管理权限。'));
-  display(null);
+  actions.append(picker,words,character);
+  const heading=el('h3',t('我的创作'));
+  const hint=el('small',t('解压后双击 Station.html 预览三维地图。角色模板与动作说明见 AVATAR.md。'));
+  const guide=el('small',t('支持 PNG 或 JSON 角色包。工具包里的 AVATAR.md 说明了方向、动作行和帧率。保存后可在「我的皮肤」中换装。'));
+  const mine=creationList({...context,async wearSkin(skin){
+    if(!await context.wearSkin(skin))return false;
+    characterPanel.replaceChildren(guide);
+    if(!characterPanel.hidden)context.character(characterPanel);
+    return true;
+  }},context.initial);
+  characterPanel.append(guide);
+  body.append(kit,actions,hint,mapPanel,form,characterPanel,status,heading,mine.tabs,mine.list);
+  display(context.characterFirst?characterPanel:null);
 
   function display(panel){
     status.textContent='';
     form.hidden=panel!==form;
+    characterPanel.hidden=panel!==characterPanel;
+    hint.hidden=!!panel;
+    for(const node of [heading,mine.tabs,mine.list])node.hidden=!characterPanel.hidden;
+    if(!characterPanel.hidden&&!characterPanel.querySelector('.styles'))context.character(characterPanel);
+    character.setAttribute('aria-expanded',String(!characterPanel.hidden));
     mapPanel.hidden=panel!==mapPanel;
     upload.setAttribute('aria-pressed',String(!mapPanel.hidden));
     words.setAttribute('aria-expanded',String(!form.hidden));
     if(panel===form)form.querySelector('input').focus({preventScroll:true});
   }
   function complete(key,message){
-    if(!actions.isConnected)return toast(message);
+    if(!actions.isConnected)return;
     display(null);
     status.textContent=message;
     mine.show(key);
@@ -125,26 +78,46 @@ export function showWorkshop(open,token,onPreview){
   async function prepare(file){
     if(!mapPanel.hidden)display(null);
     mapPanel.replaceChildren();
-    if(file.size>MAX_MAP_BYTES)throw Error('地图包须小于等于 16 MiB');
-    upload.disabled=words.disabled=true;
+    if(file.size>MAX_MAP_BYTES)throw Error(t('地图包须小于等于 32 MiB'));
+    upload.disabled=words.disabled=character.disabled=true;
     try{
-      const bytes=new Uint8Array(await file.arrayBuffer());
-      const {map,assets}=await decodeScene(bytes);
+      const original=new Uint8Array(await file.arrayBuffer());
+      let bytes=original;
+      const source=await decodeScene(original);
+      const {map}=source;
       if(!actions.isConnected)return;
       const {field,select}=mapField();
-      const preview=button('试走并编辑入口',()=>onPreview({bytes,map,assets}));
-      const confirm=button('确认上传',async()=>{
-        confirm.disabled=upload.disabled=preview.disabled=select.disabled=words.disabled=true;
+      const preview=button(t('试走并编辑入口'),async()=>{
+        const chosen=bytes;
         try{
-          await publishMap(token,bytes,select.value);
-          mapPanel.replaceChildren();
-          complete('maps','地图「'+map.name+'」已上传');
+          const data=chosen===original?source:await decodeScene(chosen);
+          if(preview.isConnected&&bytes===chosen)onPreview({...data,bytes:chosen});
         }catch(error){toast(error.message);}
-        finally{confirm.disabled=upload.disabled=preview.disabled=select.disabled=words.disabled=false;}
+      });
+      const confirm=button(t('确认上传'),async()=>{
+        confirm.disabled=upload.disabled=preview.disabled=select.disabled=words.disabled=character.disabled=true;
+        try{
+          await publishMap(id,bytes,select.value);
+          mapPanel.replaceChildren();
+          complete('maps',t('地图「{name}」已上传',{name:map.name}));
+        }catch(error){
+          if(actions.isConnected)error.status===401?expired():toast(error.message);
+        }
+        finally{confirm.disabled=upload.disabled=preview.disabled=select.disabled=words.disabled=character.disabled=false;}
       },'gold');
-      mapPanel.replaceChildren(row(el('b',map.name),el('small',map.width+' × '+map.height+' · '+map.points.length+' 个交互点')),
-        field,row(preview,confirm));
+      const base=buildLayout(map)?.get(MAIN)??map;
+      const count=(map.stitches??[]).reduce((n,s)=>n+s.map.points.length,map.points.length);
+      const music=el('details');
+      music.append(el('summary',t('地图音乐')));
+      music.ontoggle=()=>{
+        if(music.open&&music.childElementCount===1)music.append(musicEditor(bytes,{
+          limit:mine.mapLimit,changed:next=>bytes=next,
+          loading:value=>{preview.disabled=confirm.disabled=value;}
+        }));
+      };
+      mapPanel.replaceChildren(row(el('b',map.name),el('small',base.width+' × '+base.height+' · '+count+t(' 个交互点'))),
+        field,music,row(preview,confirm));
       display(mapPanel);
-    }finally{upload.disabled=words.disabled=false;}
+    }finally{upload.disabled=words.disabled=character.disabled=false;}
   }
 }

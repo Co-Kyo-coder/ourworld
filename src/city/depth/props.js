@@ -11,6 +11,7 @@ import { shopfronts, victorian } from './victorian.js';
 import { firs } from './firs.js';
 import { woodwork } from './square.js';
 import { ironwork } from './lamplight.js';
+import { objectTransform } from './shapes.js';
 
 function gardens(group){
   const trees=[
@@ -58,9 +59,11 @@ function framePose(style,board){
 
 function displaySurface(map,image,point,axis,w,h,easel){
   const d=point.display;
-  const tex=new T.Texture(image);
-  tex.offset.set(d.x/map.width,1-(d.y+d.h)/map.height);
-  tex.repeat.set(d.w/map.width,d.h/map.height);
+  const tex=d?new T.Texture(image):new T.DataTexture(new Uint8Array([248,237,218,255]),1,1);
+  if(d){
+    tex.offset.set(d.x/map.width,1-(d.y+d.h)/map.height);
+    tex.repeat.set(d.w/map.width,d.h/map.height);
+  }
   tex.colorSpace=T.SRGBColorSpace;
   tex.magFilter=T.NearestFilter;
   tex.minFilter=easel?T.NearestFilter:T.LinearFilter;
@@ -68,7 +71,7 @@ function displaySurface(map,image,point,axis,w,h,easel){
   const panel=new T.Mesh(new T.PlaneGeometry(w,h),
     new T.MeshBasicMaterial({map:tex,color:easel?0xffefd9:0xfff5ea}));
   panel.applyMatrix4(axis);
-  panel.translateZ(easel ? .015 : .023);
+  if(!point.slot)panel.translateZ(easel ? .015 : .023);
   panel.userData.site=point;
   return {panel,original:tex};
 }
@@ -91,7 +94,7 @@ export function assemble(group,map,image,spec,height){
   if(parts.has('firs'))firs(group);
 
   const frames=new Map(), anchors=new Map();
-  const displays=map.points.filter(p=>p.display);
+  const displays=map.points.filter(p=>p.display||p.slot);
   const style=spec.frames??'simple';
   const easel=style==='easel';
   const wood=woodwork(group,parts,height);
@@ -101,13 +104,21 @@ export function assemble(group,map,image,spec,height){
   metal?.flush();
   const frameStart=group.children.length;
   for(const p of displays){
-    const board=p.kind==='board';
-    const {dx,y,dz,w,h,yaw=0}=framePose(style,board);
-    const x=X(p.x)+dx, z=Z(p.y)+dz, base=height(p.x,p.y);
-    const axis=new T.Matrix4().makeRotationY(yaw).setPosition(x,base+y,z);
-    if(easel)metal.easel(x,base,z,w,p);
-    else wood.frame(axis,y,w,h,style!=='wall',p);
-    const surface=displaySurface(map,image,p,axis,w,h,easel);
+    let axis,w,h;
+    if(p.slot){
+      // The map supplies the surround. Its opening shares the objects' local transform.
+      axis=objectTransform(p.slot);
+      [w,h]=p.slot.size;
+    }else{
+      const pose=framePose(style,p.kind==='board');
+      const {dx,y,dz,yaw=0}=pose;
+      w=pose.w;h=pose.h;
+      const x=X(p.x)+dx, z=Z(p.y)+dz, base=height(p.x,p.y);
+      axis=new T.Matrix4().makeRotationY(yaw).setPosition(x,base+y,z);
+      if(easel)metal.easel(x,base,z,w,p);
+      else wood.frame(axis,y,w,h,style!=='wall',p);
+    }
+    const surface=displaySurface(map,image,p,axis,w,h,easel&&!p.slot);
     group.add(surface.panel);
     frames.set(p.id,surface);
     const anchor=new T.Vector3(w*.36,h*.35,.04);

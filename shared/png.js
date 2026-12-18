@@ -23,7 +23,7 @@ export function* pngChunks(bytes, name) {
     }
     if ((start === 8) !== (type === 'IHDR') || (type === 'IHDR' && size !== 13)) throw Error(invalid);
     if (type === 'IEND' && (size || end !== bytes.length)) throw Error(invalid);
-    yield {type, size, view};
+    yield {type, size, view, bytes:bytes.subarray(start+8,end-4)};
     if (type === 'IEND') return;
     start = end;
   }

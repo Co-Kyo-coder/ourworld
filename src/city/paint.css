@@ -1,3 +1,9 @@
+/* Match details reuse the room's chat form. */
+.ink-studio #chatPanel {position:static;width:100%;min-width:0;padding:0;border-image:none;filter:none}
+.ink-studio #chatPanel>.row {display:none}
+.ink-studio #messages {height:min(15dvh,144px);background:#112235;padding:6px 10px;scrollbar-width:thin}
+.ink-stage #messages {height:clamp(64px,10dvh,100px);margin:16px 0 6px}
+.ink-stage:has(#chatPanel) .ink-paper {width:min(100%,max(240px,84dvh - 246px));margin:auto}
 .ink-studio {
   --ink-gold: #f3cf8e;
   --ink-faint: #adc1d0;
@@ -14,11 +20,12 @@
 .ink-side, .ink-tools { min-width: 0; display: grid; gap: 12px; }
 .ink-row { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
 .ink-toolset button { flex: 1; padding-inline: 5px; }
-.ink-palette { display: grid; grid-template-columns: repeat(8,1fr); gap: 6px; }
+.ink-palette { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 5px; }
 .ink-studio .ink-palette button {
   width: 100%;
   padding: 0;
-  aspect-ratio: 1;
+  min-width: 0;
+  height: clamp(26px,4cqw,34px);
   min-height: 26px;
   border-image: none;
   border:2px solid #0e192c;
@@ -75,9 +82,6 @@
 .ink-options button { color: #fdf4df; }
 .ink-caption {overflow-wrap:anywhere}
 .ink-row > small {min-width:0;}
-.ink-join .ink-primary {flex:2}
-.ink-join button:not(.ink-primary) {flex:1}
-.ink-hint {color:var(--sky)}
 .ink-options button {white-space:normal;max-width:100%}
 .ink-studio .ink-set-name {color:var(--ink-gold);overflow-wrap:anywhere}
 .ink-cover {overflow:auto;justify-content:safe center}
@@ -91,9 +95,7 @@
   background: #37506980;
   overflow-wrap: anywhere;
 }
-.ink-guesses { font-size: 14px; max-height: 122px; overflow: auto; }
-.ink-guesses div { padding-block: 3px; overflow-wrap: anywhere; }
-.ink-guesses:empty,.ink-seats:empty { display: none; }
+.ink-seats:empty { display: none; }
 .ink-album {
   display: grid;
   grid-template-columns: repeat(auto-fill,minmax(min(230px,100%),1fr));
@@ -101,7 +103,14 @@
   margin-top: 15px;
 }
 .ink-album article { padding:12px;background:#102032;display:grid;gap:10px; min-width: 0; align-content: start; }
+.ink-selection { position:sticky; top:0; z-index:1; padding:8px 0; background:#192c42; }
+.ink-studio .ink-delete { color:#ffbeb0; }
+.ink-album article:has(:checked) { box-shadow:inset 0 0 0 2px var(--ink-gold); background:#25384c; }
+.ink-album label { grid-area:1/1; display:grid; gap:10px; cursor:pointer; min-width:0; }
+.ink-album label span { display:flex; align-items:center; gap:7px; min-height:44px; padding-right:58px; }
 .ink-album b { overflow-wrap: anywhere; }
+#body .ink-album input[type=checkbox] { flex:none; width:20px; height:20px; margin:0; padding:0; border-image:none; accent-color:var(--ink-gold); cursor:pointer; }
+.ink-album [data-delete] { grid-area:1/1; place-self:end; width:54px; font-size:14px; }
 .ink-album canvas { outline:2px solid #bc8c5b }
 .ink-album .ink-row { gap: 5px; }
 .ink-album button { padding: 5px 3px; flex: 1; }
@@ -141,25 +150,21 @@
   .ink-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .ink-layout > .ink-stage, .ink-layout > .ink-paper { width: min(100%, 45dvh); margin: 0 auto; }
   .ink-side,.ink-tools { gap: 9px; }
+  .ink-doodle { grid-template-columns: minmax(0,1fr) auto; }
+  .ink-doodle > .ink-tools { grid-area: 1 / 1 / 2 / -1; }
+  .ink-doodle > input { grid-area: 2 / 1; min-width: 0; }
+  .ink-doodle > .ink-row:first-child { grid-area: 2 / 2; }
+  .ink-doodle > .ink-row:first-child b { display: none; }
+  .ink-doodle > :is(.ink-toolset,small) { grid-column: 1 / -1; }
   .ink-studio button { min-height:40px; padding-inline:7px; }
   .ink-studio .ink-toolset button { padding-inline:3px; }
-  .ink-studio .ink-palette button { max-height: 36px; aspect-ratio: auto; height: 8cqw; }
-  .ink-guesses { max-height: 72px; }
+  .ink-palette { gap: 4px; }
+  .ink-studio .ink-palette button { height: clamp(26px,8.5cqw,36px); }
   .ink-album article { max-width: 280px; margin: auto; width: 100%; }
 }
 
-/* Three choices stay in the same order when the dialog narrows. */
-.ink-modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:18px; }
-.ink-modes button { position:relative;display:grid; justify-items:center; gap:9px; padding:24px 4px; }
-.ink-modes .pixel-icon { width:48px; height:48px; }
-.ink-modes b { font-size:16px; }
-
 .ink-booknav strong { color:var(--ink-gold); }
-.ink-hint { margin:16px 0; }
-.ink-wait { padding:26px 14px; margin:16px 0; display:grid; gap:14px; justify-items:center; background:#132638; text-align:center; }
-.ink-wait strong { color:var(--ink-gold); font-size:16px; }
-.ink-join { flex-wrap:wrap; }
-.ink-join button,.ink-modes button,.ink-options button,.ink-booknav button,.ink-votes button { min-height:44px; }
+.ink-options button,.ink-booknav button,.ink-votes button { min-height:44px; }
 .ink-booknav { margin:16px 0; text-align:center; overflow-wrap:anywhere; }
 .ink-chain { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:12px; }
 .ink-chain article { display:flex; flex-direction:column; min-width:0; gap:8px; padding:10px; background:#132638; overflow-wrap:anywhere; }
@@ -172,12 +177,8 @@
 .ink-cover,.ink-info { overflow-wrap:anywhere; }
 .ink-stage { min-width:0; }
 @container (max-width: 590px) {
-  .ink-modes { gap:6px; }
-  .ink-modes button { padding:15px 2px; }
-  #body .ink-modes .pixel-icon { width:36px; height:36px; }
   .ink-chain { grid-template-columns:1fr; }
   .ink-booknav button { padding-inline:8px; }
-  .ink-join { gap:6px; }
   .ink-stage .ink-options { margin-top:0;gap:4px; }
   .ink-cover {gap:5px;padding:6px}
   .ink-cover b {font-size:18px}
@@ -185,7 +186,5 @@
 
 @container (max-width:335px) {
   .ink-studio .ink-album button {padding-inline:1px;font-size:14px}
-  .ink-modes b {font-size:14px}
   .ink-studio .ink-toolset button {font-size:14px}
-  #body .ink-modes button[aria-pressed=true]::after {top:6px;right:5px}
 }

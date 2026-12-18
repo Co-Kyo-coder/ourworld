@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { groupMotion, motionFor } from './motion.js';
 
 // A closed gable with a Z-axis ridge. Give each face its own normals and UVs
 // so authors can tile a single pixel texture across differently sized roofs.
@@ -25,7 +26,12 @@ function roof() {
   return g;
 }
 
-function shape({kind,at,size,yaw=0,pitch=0,roll=0,color='#ffffff',repeat=[1,1]}) {
+export function objectTransform({at,yaw=0,pitch=0,roll=0}) {
+  return new T.Matrix4().makeRotationFromEuler(new T.Euler(pitch,yaw,roll,'YXZ')).setPosition(...at);
+}
+
+function shape(item) {
+  const {kind,size,color='#ffffff',repeat=[1,1]}=item;
   let g;
   switch (kind) {
     case 'roof': g=roof(); break;
@@ -35,7 +41,7 @@ function shape({kind,at,size,yaw=0,pitch=0,roll=0,color='#ffffff',repeat=[1,1]})
     default: throw Error('未知物件形状');
   }
   g.scale(size[0],size[1],size[2]??1);
-  g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(pitch,yaw,roll,'YXZ')).setPosition(...at));
+  g.applyMatrix4(objectTransform(item));
   const uv=g.attributes.uv, tint=new T.Color(color);
   const rgb=new Float32Array(uv.count*3);
   for (let i=0;i<uv.count;i++) {
@@ -46,17 +52,71 @@ function shape({kind,at,size,yaw=0,pitch=0,roll=0,color='#ffffff',repeat=[1,1]})
   return g;
 }
 
-// Bake transforms, tint and tile counts into static attributes. Both lit and
-// unlit batches reference one texture per file, regardless of shape or tint.
-export function buildObjects(group,objects=[],assets) {
+// Keep one draw call per moving material. Offsets always start at the
+// authored position, so frame rate and time spent off screen cannot add drift.
+function animateBatch(geometry,spans,glow){
+  const {position,uv,normal,color}=geometry.attributes;
+  const base=position.array.slice();
+  const normals=glow?null:normal.array.slice();
+  const colors=spans.some(s=>s.pulse)?color.array.slice():null;
+  position.setUsage(T.DynamicDrawUsage);
+  if(normals)normal.setUsage(T.DynamicDrawUsage);
+  if(colors)color.setUsage(T.DynamicDrawUsage);
+  const transform=new T.Matrix4(),point=new T.Vector3(),sphere=new T.Sphere();
+  const bounds=geometry.boundingSphere=new T.Sphere();
+  let last;
+  return time=>{
+    if(time===last)return;
+    last=time;
+    bounds.makeEmpty();
+    for(const {start,end,local,parent,tiles,rest,pulse} of spans){
+      const part=local?.(time),group=parent?.(time);
+      const bend=part?.bend??0,light=(part?.light??1)*(group?.light??1);
+      transform.identity();
+      if(group)transform.copy(group.matrix);
+      if(part)transform.multiply(part.matrix);
+      sphere.copy(rest);
+      sphere.radius+=Math.abs(bend);
+      bounds.union(sphere.applyMatrix4(transform));
+      for(let i=start;i<end;i++){
+        point.fromArray(base,3*i);
+        if(bend)point.x+=bend*(1-uv.getY(i)/tiles);
+        point.applyMatrix4(transform).toArray(position.array,3*i);
+        // Rigid transforms and uniform scale preserve normal directions.
+        if(normals)point.fromArray(normals,3*i).transformDirection(transform).toArray(normal.array,3*i);
+        if(pulse)point.fromArray(colors,3*i).multiplyScalar(light).toArray(color.array,3*i);
+      }
+    }
+    position.needsUpdate=true;
+    if(normals)normal.needsUpdate=true;
+    if(colors)color.needsUpdate=true;
+  };
+}
+
+// Moving batches share textures with static geometry, without re-uploading it.
+export function buildObjects(group,objects=[],assets,motions=[],groups=[]) {
   const batches=new Map(), textures=new Map();
+  const pulses=item=>item.animations?.some(a=>a.type==='pulse'&&a.brightness);
+  const parents=new Map(groups.map(g=>[g.id,{sample:groupMotion(g),pulse:pulses(g)}]));
   for (const item of objects) {
+    // Match screens are instantiated by the live table, never baked into
+    // the static scenery or its hit volumes.
+    if(item.kind==='gameFrame')continue;
     const {src,glow=false}=item;
-    const key=glow+':'+(src??'');
-    if (!batches.has(key)) batches.set(key,{src,glow,parts:[]});
-    batches.get(key).parts.push(shape(item));
+    const parent=parents.get(item.motion),local=motionFor(item);
+    const key=glow+':'+!!(parent||local)+':'+(src??'');
+    if (!batches.has(key)) batches.set(key,{src,glow,parts:[],spans:[],count:0});
+    const batch=batches.get(key),part=shape(item);
+    const start=batch.count;
+    batch.count+=part.attributes.position.count;
+    if(parent||local){
+      part.computeBoundingSphere();
+      batch.spans.push({local,parent:parent?.sample,pulse:pulses(item)||parent?.pulse,
+        start,end:batch.count,tiles:item.repeat?.[1]??1,rest:part.boundingSphere});
+    }
+    batch.parts.push(part);
   }
-  for (const {src,glow,parts} of batches.values()) {
+  for (const {src,glow,parts,spans} of batches.values()) {
     if (src && !textures.has(src)) {
       const image=assets.get(src);
       if (!image) throw Error('缺少物件贴图 '+src);
@@ -73,8 +133,15 @@ export function buildObjects(group,objects=[],assets) {
       vertexColors:true, side:T.DoubleSide, map:textures.get(src)??null, alphaTest:src ? .5 : 0,
     });
     const mesh=new T.Mesh(mergeGeometries(parts),mat);
-    mesh.castShadow=mesh.receiveShadow=!glow;
+    if(spans.length){
+      mesh.userData.animated=true;
+      motions.push(animateBatch(mesh.geometry,spans,glow));
+    }
+    // The sun shadow map is baked once per scene.
+    mesh.castShadow=!glow&&!spans.length;
+    mesh.receiveShadow=!glow;
     group.add(mesh);
     for (const g of parts) g.dispose();
   }
+  return motions;
 }

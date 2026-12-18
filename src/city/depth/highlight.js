@@ -25,7 +25,7 @@ export function highlightSurfaces(group, destinations) {
   });
   group.updateMatrixWorld(true);
   group.traverse(mesh=>{
-    if (!remaining.length || !mesh.isMesh || mesh.isInstancedMesh || mesh.userData.site ||
+    if (!remaining.length || !mesh.isMesh || mesh.isInstancedMesh || mesh.userData.site || mesh.userData.animated ||
         mesh.material.transparent || mesh.material.alphaTest>0) return;
     const g = mesh.geometry;
     if (!g.boundingBox) g.computeBoundingBox();

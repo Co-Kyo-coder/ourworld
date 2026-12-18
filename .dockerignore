@@ -10,3 +10,14 @@ test-results
 playwright-report
 *.log
 .cache/
+outputs/
+tests/
+deploy/
+scripts/*
+!scripts/owmap.mjs
+docs/*
+!docs/creator-kit/
+docs/creator-kit/*
+!docs/creator-kit/*.md
+!docs/creator-kit/Stitched.owmap
+!docs/creator-kit/NightMill.owmap

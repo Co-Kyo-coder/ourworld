@@ -1,3 +1,4 @@
+import { seededRandom } from './random.js';
 import * as T from 'three';
 
 const tau = 2*Math.PI;
@@ -402,8 +403,7 @@ function ferry({box,beam,quad,shell,drum}){
 }
 
 export function buildQuay(group){
-  let state=0x31c9be;
-  const random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+  const random=seededRandom(0x31c9be);
   roadway(group,random);
   const geometry=details(group,random);
   promenade(geometry,random);

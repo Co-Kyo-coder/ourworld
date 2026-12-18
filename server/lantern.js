@@ -1,37 +1,30 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { commit } from './revisions.js';
 import { join } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
-import { DEFAULT_ACTIONS } from '../shared/avatar.js';
-import { playerAppearance } from './player.js';
-import { canWalk, MAX_MAP_BYTES, unpackMap } from '../shared/owmap.js';
-import { PAPER } from '../shared/painting.js';
+import { playerAppearance,guestKey,readAppearance } from './player.js';
+import { canWalk } from '../shared/owmap.js';
+import { MAIN,onLanding } from '../shared/stitch.js';
 import { artwork, clean, gallery } from './validation.js';
-import { loadWordSets } from './words.js';
+import { loadWordSets,describeSet } from './words.js';
+import { createPlans,openLedger,planError } from './plans.js';
+import { createModeration,subject,setKey } from './moderation.js';
+import { clientIp } from './client-ip.js';
+import { MOVE_MARKER,decodeMove } from '../shared/movement.js';
 import { DIRECTIONS } from '../shared/protocol.js';
 import { owns, roomDirectory } from './rooms.js';
-import { loadCatalog, MAP_LIMIT } from './catalog.js';
+import { loadCatalog } from './catalog.js';
+import { createCityApi } from './city-api.js';
+import { createFriends } from './friends.js';
+import { validOrigin } from './http.js';
+import { send,broadcast,lower,queueMove,flushMoves,syncHeldArt,holdArt,emote,syncEmotes,roster,updatePlayer } from './presence.js';
 
-// Vite and production proxies must preserve the original Host. Native
-// clients and CLI tools do not necessarily supply a browser Origin.
-function validOrigin(req) {
-  if (req.headers.origin === undefined) return true;
-  try {
-    const origin = new URL(req.headers.origin);
-    return ['http:', 'https:'].includes(origin.protocol) && origin.host === req.headers.host?.toLowerCase();
-  } catch { return false; }
-}
-
-// Only store a digest of the publisher's local key. Never expose it in the
-// room list, the downloaded package, or the public player state.
-function ownerHash(token) {
-  if (typeof token !== 'string' || !/^[a-f0-9]{32}$/.test(token)) return null;
-  return createHash('sha256').update(token).digest('hex');
-}
-
-function entry(map, arrival, peers) {
+function entry(room, arrival, player) {
+  const map=room.level.map;
   const point = map.points.find(p => p.id === arrival) ?? map.spawn;
-  const {x, y} = canWalk(map, point.x, point.y) ? point : map.spawn;
+  const surface=room.layout?.get(MAIN)??map;
+  const peers=[...room.players.values()].filter(p=>p!==player&&p.floor===player.floor);
+  const {x, y} = canWalk(surface, point.x, point.y) ? point : map.spawn;
   const free = (px, py) => peers.every(p => Math.hypot((p.x - px) / 55, (p.y - py) / 32) >= 1);
   if (free(x,y)) return {x, y};
   // Don't push late arrivals through walls into an adjacent courtyard.
@@ -43,7 +36,7 @@ function entry(map, arrival, peers) {
       let clear = true;
       const steps = Math.ceil(Math.hypot(dx,dy)/4);
       for (let i=1; i<=steps; i++) {
-        if (!canWalk(map,x+dx*i/steps,y+dy*i/steps)) { clear=false; break; }
+        if (!canWalk(surface,x+dx*i/steps,y+dy*i/steps)) { clear=false; break; }
       }
       if (clear) return {x:x+dx, y:y+dy};
     }
@@ -51,323 +44,453 @@ function entry(map, arrival, peers) {
   return {x, y};
 }
 
-function send(p, message) {
-  const ws = p.ws;
-  if (ws.readyState !== WebSocket.OPEN) return;
-  if (ws.bufferedAmount > 12*1024*1024) return ws.close(1013, '网络连接过慢');
-  ws.send(typeof message === 'string' ? message : JSON.stringify(message));
-}
-
-function broadcast(room, data, exclude) {
-  const message = JSON.stringify(data);
-  for (const p of room.players.values()) if (p !== exclude) send(p, message);
-}
-
-const HOLD_MS = 15000;
-
-function lower(p) {
-  clearTimeout(p.held?.timer);
-  p.held = null;
-}
-
-// Unlike a mounted painting this belongs to a single connected player, never
-// the map. Late arrivals get the remaining duration in their room only.
-export function syncHeldArt(viewer, now = Date.now()) {
-  for (const p of viewer.room.players.values()) {
-    if (p.held?.until > now) {
-      send(viewer, {type:'hold',id:p.id,art:p.held.art,remaining:p.held.until-now});
-    }
-  }
-}
-
-export function holdArt(p, value, now = Date.now()) {
-  if (p.lastHold != null && now - p.lastHold < 2500) throw Error('刚刚举过画，请稍后再试');
-  if (value?.title?.length > 24 || value?.pixels === PAPER) throw Error('作品名称太长或画布为空');
-  const art = artwork(value);
-  lower(p);
-  p.lastHold = now;
-  p.held = {art, until:now+HOLD_MS, timer:setTimeout(() => lower(p), HOLD_MS).unref()};
-  broadcast(p.room,{type:'hold',id:p.id,art,remaining:HOLD_MS});
-}
-
-function emote(p,index,now) {
-  // Only the sender's validated atlas defines its row count and duration.
-  const actions = p.avatar ? p.avatar.actions ?? [] : DEFAULT_ACTIONS;
-  if (!Number.isInteger(index) || index < 0 || index >= actions.length) throw Error('当前角色没有这个动作');
-  if (p.lastEmote != null && now - p.lastEmote < 500) throw Error('动作过于频繁，请稍后再试');
-  const {frames,fps,loops} = actions[index];
-  p.lastEmote = now;
-  p.emote = {index,until:now+1000*frames*loops/fps};
-  broadcast(p.room,{type:'emote',id:p.id,index,elapsed:0});
-}
-
-function syncEmotes(viewer) {
-  const now = Date.now();
-  for (const p of viewer.room.players.values()) {
-    if (p.emote?.until > now) {
-      send(viewer,{type:'emote',id:p.id,index:p.emote.index,elapsed:Math.max(0,now-p.lastEmote)});
-    }
-  }
-}
-
-function roster(room) {
-  const players=Array.from(room.players.values(), ({id,name,color,x,y,dir,avatar,skin}) => ({id,name,color,x,y,dir,avatar,skin}));
-  return {players,hostId:room.hostId};
-}
-
-async function saveFrames(directory, level, art) {
-  if (!directory) return;
-  const file = join(directory,level.id+'.json');
-  const temporary = file+'.tmp';
-  await writeFile(temporary, JSON.stringify({owner:level.owner, visibility:level.visibility, art}));
-  await rename(temporary,file);
-}
-
-async function readBody(req,limit) {
-  if (Number(req.headers['content-length']) > limit) return null;
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > limit) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks,size);
-}
-
-export async function createLanternServer({capacity, persistenceDir, dist}) {
+export async function createLanternServer({capacity,persistenceDir,dist,auth,adminIds,simulation,trustLocalProxy}) {
   const directory = persistenceDir && join(persistenceDir, 'city');
-  const levels = await loadCatalog({dist,directory});
-  const wordSets = await loadWordSets(directory);
-  const {rooms,listMaps,listRooms,choose,canRead} = roomDirectory(levels,capacity,send,wordSets);
-  let publishing = 0;
-
-  async function handle(req,res,path) {
-    function reply(status,data) {
-      res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
-      res.end(JSON.stringify(data));
-    }
-    const fail = (status,error) => reply(status,{error});
-    if (!validOrigin(req)) return fail(403,'请求来源不匹配');
-    if (req.method === 'GET' || req.method === 'HEAD') {
-      const key=ownerHash(req.headers['x-owner']);
-      if (path === '/api/city/word-sets') return reply(200,wordSets.list(key));
-      if (path === '/api/city/rooms') return reply(200,listRooms(key));
-      if (path === '/api/city/maps') return reply(200,listMaps(key));
-      const id = /^\/api\/city\/maps\/([^/]+)$/.exec(path)?.[1];
-      const level = levels.get(id);
-      if (!level || !canRead(level,key,req.headers['x-room'])) return fail(404,'地图不存在');
-      try {
-        const bytes = level.bytes ?? await readFile(join(directory,id+'.owmap'));
-        res.writeHead(200, {
-          'Content-Type':'application/octet-stream', 'Content-Length':bytes.length,
-          'Content-Disposition':'attachment; filename="'+id+'.owmap"',
-          'Cache-Control':level.visibility==='private' ? 'private, no-store' : level.official ? 'no-cache' : 'public, max-age=31536000, immutable'
-        });
-        return res.end(req.method === 'HEAD' ? undefined : bytes);
-      } catch { return fail(404,'地图资源暂不可用'); }
-    }
-    if (req.method !== 'POST') return fail(405,'请求方式无效');
-    const owner = ownerHash(req.headers['x-owner']);
-    if (!owner) return fail(400,'缺少有效的管理密钥');
-    if (path === '/api/city/word-sets') {
-      try {
-        const bytes = await readBody(req,32768);
-        if (!bytes) return fail(413,'词集文件过大');
-        const wordSet = await wordSets.add(JSON.parse(bytes.toString('utf8')),owner);
-        for (const p of clients) {
-          if (p.room) send(p,{type:'wordSetAdded',wordSet});
+  // A damaged index with no identifiable author makes all totals uncertain.
+  const incomplete = new Set();
+  function onIncomplete(owner) {
+    incomplete.add(typeof owner==='string' && /^[a-f0-9]{64}$/.test(owner) ? owner : null);
+  }
+  const archives = new Map();
+  const ledger=openLedger(persistenceDir);
+  const {holds}=ledger;
+  const levels = await loadCatalog({dist,directory,onIncomplete,archives,holds});
+  const blocked=item=>mod.blocked(item);
+  const wordSets = await loadWordSets(directory,onIncomplete,holds,blocked);
+  const lobby=roomDirectory(levels,capacity,send,wordSets,blocked);
+  const {rooms,choose}=lobby;
+  function retire(level){
+    for(const room of rooms.values())if(room.level===level)broadcast(room,{type:'worldRetired'});
+  }
+  function checkHostSet(room){
+    const host=room.players.get(room.hostId);
+    if(!host||wordSets.accessible(room.painting.settings.wordSet.id,host.user?.owner))return;
+    room.painting.configure({wordSetId:'system'});
+    broadcast(room,{type:'roomSettings',settings:room.settings});
+  }
+  function wordsChanged(id,withdraw=false,added=false,audience){
+    for(const room of rooms.values()){
+      if(withdraw){
+        if(room.painting.currentSet===id||room.settings.wordSet.id===id){
+          room.painting.withdraw(id);
+          broadcast(room,{type:'roomSettings',settings:room.settings});
         }
-        return reply(201,wordSet);
-      } catch (error) {
-        if (error instanceof SyntaxError) return fail(400,'词集格式无效');
-        if (error.code) return fail(500,'词集保存失败，请重试');
-        return fail(400,error.message);
+      }else checkHostSet(room);
+      for(const player of room.players.values()){
+        if(audience&&player.user?.owner!==audience)continue;
+        const set=wordSets.accessible(id,player.user?.owner);
+        if(set)send(player,{type:'wordSetAdded',wordSet:{...describeSet(set),
+          ...(set.owner===player.user?.owner&&{owner:true}),...(set.visibility==='private'&&{visibility:'private'})}});
+        else if(!added)send(player,{type:'wordSetRemoved',id});
       }
     }
-    if (path !== '/api/city/maps') return fail(405,'请求方式无效');
-    const visibility=req.headers['x-visibility'] ?? 'public';
-    if (!['public','private'].includes(visibility)) return fail(400,'地图可见性无效');
-    if (publishing >= 2 || levels.size+publishing >= MAP_LIMIT) return fail(429,'地图空间已满或上传繁忙');
-    publishing++;
-    try {
-      const bytes = await readBody(req,MAX_MAP_BYTES);
-      if (!bytes) return fail(413,'地图包过大');
-      let map;
-      try { ({map} = unpackMap(bytes)); }
-      catch (error) { return fail(400,clean(error.message,150) || '无效的地图包'); }
-      const id = 'ow-'+randomBytes(6).toString('hex');
-      const level = {id, owner, visibility, map, art:Object.create(null)};
-      if (directory) {
-        // Commit metadata last so an interrupted publish cannot go live.
-        await writeFile(join(directory,id+'.owmap'),bytes,{flag:'wx'});
-        await saveFrames(directory,level,level.art);
-      } else level.bytes = bytes;
-      levels.set(id,level);
-      return reply(201,{id});
-    } catch { return fail(500,'地图保存失败，请重试'); }
-    finally { publishing--; }
   }
+  const plans=createPlans({enabled:simulation,ledger,levels,archives,wordSets,incomplete,retire,wordsChanged});
+  const mod=createModeration({ledger,levels,archives,wordSets,auth,plans,onChange:moderate});
+  const friends=createFriends(persistenceDir,auth,mod);
+  const clients = new Set();
+  let closing=false;
+  const avatarLimit=p=>p.user?plans.avatarFrame(p.user.owner):0;
+  function appearanceFor(p,msg,limit,png){
+    const value=playerAppearance(msg,p.avatar,png);
+    if(value.avatar?.frameWidth>limit){
+      if(msg.type==='profile')throw Error('128 × 128 角色需要 Plus 会员');
+      // A locally saved skin must never block room entry after expiry.
+      value.avatar=undefined;
+    }
+    if(mod.denied(subject(p),'rename'))value.name='Traveler';
+    if(mod.denied(subject(p),'skin')||mod.blockedAvatar(value.avatar))value.avatar=undefined;
+    return {...value,profile:adminIds.size&&value.avatar?randomUUID():undefined};
+  }
+  function moderateLists(target,fingerprint,block,apply){
+    if(apply)wordsChanged(target,true);
+    if(!block)return;
+    const copies=new Set(wordSets.live());
+    // Archiving normally lets the current round finish. A block must stop
+    // that round too, even when its list has already left the catalog.
+    if(apply)for(const room of rooms.values())copies.add(wordSets.stored(room.painting.currentSet));
+    for(const set of copies){
+      if(!set?.owner||set.id===target||setKey(set)!==fingerprint)continue;
+      wordsChanged(set.id,apply,false,set.visibility==='private'?set.owner:null);
+    }
+  }
+  function moderate({owner,penalty,kind,target,notice,fingerprint},apply){
+    const block=penalty==='block';
+    if(penalty==='remove'||block){
+      if(kind==='set'){
+        moderateLists(target,fingerprint,block,apply);
+      }else if(kind==='workshopSkin'&&apply){
+        auth.shareSkin(owner,fingerprint,false);
+        if(block)for(const room of rooms.values()){
+          // Include offline seats reserved for reconnects.
+          for(const player of room.players.values()){
+            if(!mod.blockedAvatar(player.avatar))continue;
+            player.avatar=player.emote=player.profile=undefined;
+            updatePlayer(player);
+            send(player,{type:'skinBlocked'});
+          }
+        }
+      }else if(kind==='world'&&apply){
+        const level=levels.get(target);
+        if(level){
+          levels.delete(target);
+          archives.set(target,{...level,stamp:randomUUID(),archivedAt:holds.get(target).at});
+        }
+        // Unlike a routine revision, takedown ends access to every room snapshot.
+        for(const room of [...rooms.values()])if(room.level.id===target||block&&blocked(room.level)){
+          for(const p of [...room.players.values()]){
+            leave(p);
+            friends.update(p);
+            send(p,{type:'worldRemoved'});
+          }
+        }
+      }
+    }
+    if(penalty==='hide'){
+      for(const room of rooms.values())if(room.level.owner===owner){
+        for(const [point,art] of Object.entries(room.level.art)){
+          if(!apply||mod.hidden(owner,art))broadcast(room,{type:'art',point,art:mod.hidden(owner,art)?null:art});
+        }
+      }
+    }
+    // Invalidate open catalogs without sending anyone a private ID or evidence.
+    const catalogKind=penalty==='skin'?'workshopSkin':penalty==='remove'||block?kind:null;
+    for(const p of clients){
+      if(catalogKind&&p.room)send(p,{type:'communityChanged',kind:catalogKind});
+      if(subject(p)!==owner)continue;
+      if(apply&&penalty==='hide'&&p.held&&mod.hidden(owner,p.held.art)){
+        lower(p);
+        if(p.room)broadcast(p.room,{type:'hold',id:p.id,remaining:0});
+      }
+      if(apply&&['rename','skin'].includes(penalty)){
+        if(penalty==='rename')p.name='Traveler';
+        else{p.avatar=undefined;p.emote=null;}
+        p.profile=randomUUID();
+        if(p.room){
+          updatePlayer(p);
+          if(penalty==='rename')friends.update(p);
+          for(const player of p.room.players.values())p.room.painting.sync(player);
+        }
+      }
+      send(p,{type:'moderated',apply,penalty,notice:apply?notice:undefined});
+    }
+    if(apply&&penalty==='mute')for(const room of rooms.values()){
+      if(room.recent?.some(m=>m.id===target))broadcast(room,{type:'chatRemoved',target});
+    }
+  }
+  plans.tick();
+  const expiryTimer=simulation && setInterval(()=>{
+    try{plans.tick();}catch{console.warn('模拟会员到期处理失败，将重试');}
+    for(const p of clients){
+      if(!p.room||!p.user)continue;
+      const limit=avatarLimit(p);
+      if(p.avatarLimit!==limit){
+        p.avatarLimit=limit;
+        send(p,{type:'avatarLimit',limit});
+      }
+      if(p.avatar?.frameWidth>limit){
+        p.avatar=p.profile=undefined;
+        p.emote=null;
+        updatePlayer(p);
+      }
+    }
+  },1000).unref();
 
-  function leave(p) {
+  function leave(p,replacing=false) {
     const room = p.room;
-    if (!room) return;
+    if (!room||room.players.get(p.id)!==p) return;
+    clearTimeout(p.expiry);
     lower(p);
     p.emote = null;
     p.room = null;
     room.players.delete(p.id);
-    room.painting.leave(p);
+    room.painting.onLeave(p.id);
+    if(replacing)return; // The incoming player will publish both changes together.
     if (!room.players.size) {
+      clearTimeout(room.moveTimer);
       room.painting.close();
       rooms.delete(room.id);
-    } else broadcast(room,{type:'players',...roster(room)});
+    } else {
+      checkHostSet(room);
+      broadcast(room,{type:'players',left:[p.id],hostId:room.hostId});
+    }
   }
 
-  function enter(p, msg) {
-    const appearance=playerAppearance(msg);
-    const target = clean(msg.room,64);
-    const owner=ownerHash(msg.token);
-    const room = choose(target,msg.create,p.room,owner);
+  // A reservation has no live socket. In particular, a player visiting another
+  // room must not receive the old room's private prompts or messages.
+  function reserve(p){
+    const room=p.room;
+    if(!room)return;
+    if(closing||!p.tabKey&&!p.user)return leave(p);
+    if(p.held)broadcast(room,{type:'hold',id:p.id,remaining:0});
+    lower(p);
+    const saved={...p,ws:null,offline:true,emote:null};
+    p.room=null;
+    room.players.set(saved.id,saved);
+    saved.expiry=setTimeout(()=>leave(saved),60000).unref();
+    updatePlayer(saved);
+  }
+
+  function enter(p, msg, png) {
+    plans.tick();
+    const limit=avatarLimit(p);
+    const appearance=appearanceFor(p,msg,limit,png);
+    const target = msg.friend?friends.destination(p,msg.friend):clean(msg.room,64);
+    const guest=guestKey(msg.token);
+    const owner=p.user?.owner??guest;
+    // Browser joins supply a tab key. A login replaces that tab's guest or
+    // the same account in this room. Tokenless clients have independent seats.
+    const replaces=other=>other!==p && ((guest&&other.owner===guest) ||
+      (p.user&&other.user?.owner===p.user.owner&&(other.offline||guest&&other.tabKey)));
+    const room = choose(target,msg.create,p.room,owner,replaces);
     const level = room.level;
-    if (p.room !== room) {
-      leave(p);
-      const spot = entry(level.map, msg.arrival, [...room.players.values()]);
-      Object.assign(p,spot,{room,dir:'down'});
-      room.players.set(p.id,p);
-    } else if (msg.arrival) {
-      const peers = [...room.players.values()].filter(other => other !== p);
-      Object.assign(p,entry(level.map,msg.arrival,peers),{dir:'down'});
+    const left=[];
+    const candidates=[...room.players.values()].filter(replaces);
+    const resume=candidates.find(other=>other.owner===owner&&(room.painting.active||other.offline));
+    for(const other of candidates){
+      if(other===resume)continue;
+      left.push(other.id);
+      leave(other,true);
+      other.ws?.close(4002,'已在其他窗口进入房间');
     }
+    const changed=p.room!==room;
+    const floor=room.layout?MAIN:undefined;
+    if(changed){
+      if(p.room?.painting.active&&p.room.painting.participating(p.id))reserve(p);
+      else leave(p);
+    }
+    if(resume){
+      clearTimeout(resume.expiry);
+      lower(resume);
+      resume.room=null;
+      resume.ws?.close(4002,'已在其他窗口进入房间');
+      const {id,x,y,dir,floor,lastChat,lastHold,lastEmote}=resume;
+      Object.assign(p,{room,id,x,y,dir,floor,lastChat,lastHold,lastEmote});
+      room.players.set(id,p);
+    }else if(changed||msg.arrival||p.floor!==floor){
+      p.floor=floor;
+      Object.assign(p,entry(room,msg.arrival,p),{room,dir:'down'});
+      room.players.set(p.id,p);
+    }
+    p.sync=msg.sync===1?1:undefined;
+    if(changed||resume||!p.actor)p.actor=room.lastActor=(room.lastActor??0)+1;
+    p.tabKey=guest;
     p.owner = owner;
+    p.locale = msg.locale==='en'?'en':'zh-CN';
     Object.assign(p,appearance);
+    p.avatarLimit=limit;
     p.emote = null;
-    const members = roster(room);
+    checkHostSet(room);
+    const members = roster(room,p);
     send(p, {
-      type:'welcome', id:p.id, room:room.id, mapId:level.id, visibility:room.visibility, mapVisibility:level.visibility,
-      map:msg.mapFormat==='owmap'?undefined:level.map,
-      owner:owns(level,p.owner), ...members, settings:room.painting.settings, art:level.art, capacity
+      type:'welcome', sync:p.sync, id:p.id, room:room.id, mapId:level.id, visibility:room.visibility, mapVisibility:level.visibility,
+      map:msg.mapFormat==='owmap'?undefined:level.map,floor:p.floor,
+      owner:owns(level,p.owner), ...members, settings:room.settings, art:mod.visibleArt(level), capacity:room.capacity,
+      reports:adminIds.size>0,official:!!level.official,avatarLimit:p.avatarLimit
     });
-    broadcast(room,{type:'players',...members,resetEmote:p.id},p);
+    updatePlayer(p,{excludeSelf:true,left:left.length?left:undefined});
     syncHeldArt(p);
     syncEmotes(p);
-    room.painting.sync(p);
+    room.painting.publish();
+    friends.update(p);
   }
 
   async function hang(p, msg) {
+    plans.tick();
     const {level} = p.room;
     if (!owns(level,p.owner)) throw Error('仅地图主人可布置画作');
+    if (levels.get(level.id)!==level) throw Error('旧房间无法修改挂画，请重新开房');
+    if (level.changing) throw Error('正在保存，请稍后再试');
     const point = msg.point;
     if (!gallery(level.map,point)) throw Error('请选择地图上的展位');
     const art = msg.art === null ? null : artwork(msg.art);
+    if(art)mod.upload(level.owner);
+    if(mod.hidden(level.owner,art))throw Error('画作已被隐藏');
     // One serialized commit per map across all instances. Do not
     // acknowledge a failed write or let a stale write undo a new one.
     const save = async () => {
       const frames = Object.assign(Object.create(null),level.art);
       if (art) frames[point] = art;
       else delete frames[point];
-      await saveFrames(directory,level,frames);
+      const next={...level,art:frames};
+      await commit(directory,next,()=>auth.active(p.user));
+      level.stamp=next.stamp;
       level.art = frames;
       for (const r of rooms.values()) {
         if (r.level === level) broadcast(r,{type:'art',point,art});
       }
     };
     const transaction = (level.saving ?? Promise.resolve()).then(save);
-    level.saving = transaction.catch(() => {});
+    const pending=level.saving=transaction.catch(() => {});
     try { await transaction; }
     catch { throw Error('画作保存失败，请重试'); }
+    finally { if(level.saving===pending)level.saving=undefined; }
   }
 
-  function receive(p, msg) {
+  const reportLimits=new Map();
+  function fileReport(p,msg){
+    try{
+      if(!adminIds.size||!p.room||p.user&&!auth.active(p.user))throw planError('举报暂不可用');
+      const now=Date.now();
+      for(const [key,window] of reportLimits)if(window.until<=now)reportLimits.delete(key);
+      const key=p.user?.owner??p.address;
+      const window=reportLimits.get(key)??{count:0,until:now+60000};
+      reportLimits.set(key,window);
+      if(++window.count>10)throw planError('举报过于频繁，请稍后再试');
+      send(p,{type:'reportResult',id:mod.report(p,msg)});
+    }catch(error){
+      send(p,{type:'reportResult',error:error.status?error.message:'举报暂不可用'});
+    }
+  }
+  function receive(p, msg, png) {
     if (!msg || typeof msg.type !== 'string') throw Error('消息格式无效');
+    if(p.user && ['join','profile','hang','emote','friends'].includes(msg.type) && !auth.active(p.user))
+      return p.ws.close(4001,'登录已失效');
+    if(!p.user && (msg.type==='join'||msg.type==='profile') && msg.avatar!=null)
+      return send(p,{type:'error',code:'loginRequired',message:'请先登录再使用自定义皮肤'});
     const now = Date.now();
+    if(msg.type==='report')return fileReport(p,msg);
     if (msg.type === 'join') {
       if (++p.joins > 4) throw Error('请稍后再进入房间');
-      return enter(p,msg);
+      return enter(p,msg,png);
     }
     const room = p.room;
     if (!room) throw Error('请先进入房间');
     switch (msg.type) {
+      case 'friends':return friends.handle(p,msg);
       case 'profile': {
         if(++p.joins>4)throw Error('请稍后再更换角色');
-        Object.assign(p,playerAppearance(msg));
+        Object.assign(p,appearanceFor(p,msg,avatarLimit(p),png));
         p.emote=null;
-        return broadcast(room,{type:'players',...roster(room),resetEmote:p.id});
+        friends.update(p);
+        return updatePlayer(p);
+      }
+      case 'stairs': {
+        const gate=room.layout?.get(p.floor).gates.find(g=>g.to===msg.to);
+        if(!gate||!onLanding(p,gate.rect)||!canWalk(room.layout.get(msg.to),p.x,p.y))
+          return send(p,{type:'stairs',denied:true,floor:p.floor,x:p.x,y:p.y});
+        p.floor=msg.to;
+        p.emote=null;
+        send(p,{type:'stairs',floor:p.floor,x:p.x,y:p.y});
+        // Only this viewer needs all the newly visible floor coordinates.
+        send(p,{type:'players',...roster(room,p),resetEmote:p.id});
+        return updatePlayer(p,{excludeSelf:true});
       }
       case 'move': {
         const {x,y,dir} = msg;
-        if (!DIRECTIONS.includes(dir) || !canWalk(room.level.map,x,y)) {
-          return send(p,{type:'move',id:p.id,x:p.x,y:p.y,dir:p.dir});
+        const surface=room.layout?.get(p.floor)??room.level.map;
+        if (!DIRECTIONS.includes(dir) || !canWalk(surface,x,y) || room.layout&&msg.floor!==p.floor) {
+          return send(p,{type:'move',id:p.id,x:p.x,y:p.y,dir:p.dir,floor:p.floor});
         }
         p.emote = null;
         p.x=x; p.y=y; p.dir=dir;
-        return broadcast(room,{type:'move',id:p.id,x,y,dir},p);
+        return queueMove(p);
       }
       case 'chat': {
+        if(mod.denied(subject(p),'mute'))throw Error('聊天已被禁言');
         const text = clean(msg.text,200);
         if (!text) return;
         if (now - p.lastChat < 400) throw Error('请稍后再发言');
         p.lastChat = now;
-        return broadcast(room,{type:'chat',id:p.id,name:p.name,text});
+        if(room.painting.chat(p,text,msg.turn))return;
+        const messageId=randomUUID();
+        if(adminIds.size){
+          room.recent??=[];
+          room.recent.push({id:messageId,owner:subject(p),name:p.name,text,at:now});
+          if(room.recent.length>60)room.recent.shift();
+        }
+        return broadcast(room,{type:'chat',id:p.id,name:p.name,text,messageId});
       }
       case 'hang':
         if (++p.hangs > 6) throw Error('请稍后再布置');
         return hang(p,msg);
       case 'hold':
-        return holdArt(p,msg.art,now);
+        mod.upload(subject(p));
+        return holdArt(p,msg.art,now,art=>mod.hidden(subject(p),art),adminIds.size?subject(p):undefined);
       case 'emote':
+        if(room.moves?.has(p))flushMoves(room);
         return emote(p,msg.index,now);
       case 'roomSettings':
-        if (p.id !== room.hostId || msg.room !== room.id) throw Error('只有当前房主可以调整比赛设置');
-        room.painting.configure(msg);
-        return broadcast(room,{type:'roomSettings',settings:room.painting.settings});
-      case 'paint':
+        if (p.id !== room.hostId || msg.room !== room.id) throw Error('只有当前房主可以调整设置');
+        if(msg.capacity!==undefined)room.setCapacity(msg.capacity);
+        else{
+          if(msg.wordSetId!==undefined&&!wordSets.accessible(msg.wordSetId,p.user?.owner))throw Error('词集不存在');
+          room.painting.configure(msg);
+          if(!room.painting.active)room.painting.publish();
+        }
+        return broadcast(room,{type:'roomSettings',settings:room.settings});
+      case 'paint': {
+        if(msg.action==='join'||msg.action==='leave'){
+          if(msg.room!==room.id)return;
+          return room.painting.register(p,msg.action==='join');
+        }
+        if(['start','stop'].includes(msg.action)){
+          if(p.id!==room.hostId||msg.room!==room.id)throw Error('只有房主可以开始或结束比赛');
+          if(msg.action==='start')checkHostSet(room);
+          return msg.action==='start'?room.painting.begin():room.painting.stop();
+        }
+        if(!['ink','submit','choose','vote'].includes(msg.action))throw Error('比赛操作无效');
         return room.painting.receive(p,msg);
+      }
       default:
         throw Error('不支持的消息');
     }
   }
 
   const wss = new WebSocketServer({noServer:true,maxPayload:400*1024,perMessageDeflate:false});
-  const clients = new Set();
-  wss.on('connection',ws => {
+  wss.on('connection',(ws,req) => {
     const now = Date.now();
     const p = {
-      id:randomUUID(), ws, room:null, connected:now, pong:now, lastChat:0,
-      window:now, messages:0, joins:0, hangs:0
+      id:randomUUID(), ws, address:clientIp(req,trustLocalProxy), user:auth.session(req), room:null, connected:now, pong:now, lastChat:0,
+      window:now, messages:0, joins:0, hangs:0, friendActions:0
     };
     clients.add(p);
     ws.on('message',async (raw,binary) => {
+      if(ws.readyState!==WebSocket.OPEN)return;
       const t = Date.now();
       if (t - p.window >= 1000) {
         p.window = t;
-        p.messages = p.joins = p.hangs = 0;
+        p.messages = p.joins = p.hangs = p.friendActions = 0;
       }
       if (++p.messages > 120) return ws.close(1008,'请求过于频繁');
       try {
-        if (binary) throw Error('请发送 JSON 消息');
-        await receive(p,JSON.parse(raw.toString()));
+        if(binary&&p.sync&&raw[0]===MOVE_MARKER)return receive(p,decodeMove(raw));
+        const {msg,png}=binary?readAppearance(raw):{msg:JSON.parse(raw.toString())};
+        await receive(p,msg,png);
       } catch (error) {
         send(p,{type:'error',message:error instanceof SyntaxError ? '消息格式无效' : error.message});
       }
     });
     ws.on('pong',() => p.pong = Date.now());
     ws.on('error',() => ws.terminate());
-    ws.on('close',() => {
-      leave(p);
+    ws.on('close',code => {
+      // An explicitly superseded tab in a waiting room has no return trip.
+      // Preserve normal disconnects and all active-game reservations.
+      if(code===4003&&!p.room?.painting.active)leave(p);
+      else if(p.room&&(p.tabKey||p.user&&p.room.painting.active))reserve(p);
+      else leave(p);
       clients.delete(p);
+      if(!closing)friends.update(p);
     });
   });
   const heartbeat = setInterval(() => {
     const now = Date.now();
+    friends.expire();
+    for(const room of rooms.values()){
+      if(room.recent)room.recent=room.recent.filter(m=>m.at>now-600000);
+      if(room.recentHeld)room.recentHeld=room.recentHeld.filter(m=>m.expires>now);
+    }
     for (const p of clients) {
-      if (now-p.pong > 45000 || (!p.room && now-p.connected > 10000)) p.ws.terminate();
+      if (now-p.pong > 15000 || (!p.room && now-p.connected > 10000)) p.ws.terminate();
+      else if (p.user && !auth.active(p.user)) p.ws.close(4001,'登录已失效');
       else if (p.ws.readyState === WebSocket.OPEN) p.ws.ping();
     }
   },5000);
   heartbeat.unref();
 
   return {
-    handle,
+    handle:createCityApi({auth,adminIds,simulation,plans,ledger,mod,clients,lobby,retire,wordsChanged,
+      catalog:{dist,directory,levels,archives,wordSets,incomplete}}),
     stats: () => ({ clients: clients.size, rooms: rooms.size }),
     upgrade(req,socket,head) {
       if (!validOrigin(req)) return socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
@@ -375,10 +498,19 @@ export async function createLanternServer({capacity, persistenceDir, dist}) {
       wss.handleUpgrade(req,socket,head,ws => wss.emit('connection',ws,req));
     },
     async close() {
+      closing=true;
+      clearInterval(expiryTimer);
       clearInterval(heartbeat);
       for (const p of clients) p.ws.terminate();
       await new Promise(done => wss.close(done));
+      for(const room of rooms.values()){
+        clearTimeout(room.moveTimer);
+        room.painting.close();
+        for(const p of room.players.values())clearTimeout(p.expiry);
+      }
       await Promise.all([...levels.values()].map(level => level.saving));
+      friends.close();
+      ledger.close();
     }
   };
 }

@@ -31,17 +31,17 @@ function navigation(map) {
   }
   // An off-path click can land on the shoreline between grid nodes. Project
   // to the closest edge and nudge inside if the edge itself is blocked.
-  function snap(p) {
+  function snap(p,limit) {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
     if (canWalk(map,p.x,p.y)) return {x:p.x,y:p.y};
     let best = null;
     for (const {a,b,u,v} of edges) {
       const t = Math.min(1,Math.max(0,((p.x-a)*u+(p.y-b)*v)/(u*u+v*v)));
       const foot = {x:a+u*t, y:b+v*t};
-      if (distance(foot,p)>SNAP) continue;
+      if (distance(foot,p)>limit) continue;
       for (const [dx,dy] of [[0,0],...neighbours]) {
         const q = {x:foot.x+dx*.25,y:foot.y+dy*.25};
-        if (distance(q,p)<=SNAP && (!best || distance(q,p)<distance(best,p)) && canWalk(map,q.x,q.y)) best=q;
+        if (distance(q,p)<=limit && (!best || distance(q,p)<distance(best,p)) && canWalk(map,q.x,q.y)) best=q;
       }
     }
     return best;
@@ -76,10 +76,10 @@ function navigation(map) {
   return nav;
 }
 
-export function findPath(map,from,to) {
+export function findPath(map,from,to,snapDistance=SNAP) {
   if (!canWalk(map,from.x,from.y)) return null;
   const {cols,rows,index,xy,clear,snap} = navigation(map);
-  const goal = snap(to);
+  const goal = snap(to,snapDistance);
   if (!goal) return null;
   if (goal.x===from.x && goal.y===from.y) return [];
   if (clear(from,goal)) return [goal];

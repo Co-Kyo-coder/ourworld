@@ -1,10 +1,10 @@
-import { PAPER, validPixels } from '../shared/painting.js';
+import { PAPER, applyPixels } from '../shared/painting.js';
 import { candidates, guessText } from './words.js';
 
 // A fixed ring keeps every chain moving one seat per leg, even if somebody
 // disconnects. Only the server can see the complete books before review.
-export function createRelay({seats, advance, publish, sendVotes, finish, words, drawTime}) {
-  const ring = [...seats.values()].map(({player}) => ({id:player.id, name:player.name}));
+export function createRelay({players, participants, advance, publish, sendVotes, finish, words, drawTime}) {
+  const ring = Array.from(participants,id=>({id,name:players.get(id).name}));
   const books = ring.map(({name}) => ({name, entries:[]}));
   const options = ring.map(()=>candidates(words));
   const votes = ring.map(() => new Map());
@@ -24,7 +24,7 @@ export function createRelay({seats, advance, publish, sendVotes, finish, words, 
     ring.forEach(({id}, i) => {
       const book = books[(i - Math.max(0,step-1) + ring.length) % ring.length];
       const prior = book.entries.at(-1);
-      const task = {book, done:!seats.has(id)};
+      const task = {book, done:!participants.has(id)};
       if (stage === 'choose') task.options = options[i];
       if (stage === 'draw') {
         task.word = prior ? prior.text : book.word;
@@ -61,18 +61,17 @@ export function createRelay({seats, advance, publish, sendVotes, finish, words, 
 
   function view(id) {
     if (phase() === 'review') {
-      return {books, totals:totals(), voted:votes.map(ballots => ballots.get(id))};
+      return {books, mySeat:ring.findIndex(player=>player.id===id), totals:totals(), voted:votes.map(ballots => ballots.get(id))};
     }
     const task = tasks.get(id);
     const progress = {step, steps:ring.length, ready:[...tasks.values()].filter(t=>t.done).length};
-    if (!seats.has(id) || !task) return progress;
+    if (!participants.has(id) || !task) return progress;
     return {...progress, submitted:task.done, options:task.options, word:task.word, pixels:task.pixels, text:task.text};
   }
 
   function receive(id,msg) {
     const stage = phase();
     if (stage === 'review') {
-      if (msg.action === 'again' && id === seats.keys().next().value) return finish();
       if (msg.action !== 'vote' || !Number.isInteger(msg.index) || typeof msg.same !== 'boolean') return;
       const ballots = votes[msg.index];
       if (!ballots || ballots.has(id)) return;
@@ -85,8 +84,10 @@ export function createRelay({seats, advance, publish, sendVotes, finish, words, 
       if (msg.action !== 'choose' || !task.options.includes(msg.word)) return;
       task.word = msg.word;
     } else if (stage === 'draw') {
-      if (!['ink','submit'].includes(msg.action) || !validPixels(msg.pixels)) return;
-      task.pixels = msg.pixels;
+      if (!['ink','submit'].includes(msg.action)) return;
+      const pixels=applyPixels(task.pixels,msg);
+      if(!pixels)return;
+      task.pixels=pixels;
       if (msg.action === 'ink' || task.pixels === PAPER) return;
     } else {
       const text = guessText(msg.text);

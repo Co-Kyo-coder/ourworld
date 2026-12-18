@@ -1,3 +1,4 @@
+import { seededRandom } from './random.js';
 import * as THREE from 'three';
 
 const P=(x,y,h=0)=>[(x-800)/80,h,(y-620)/52];
@@ -15,8 +16,7 @@ const curve=(points,x)=>{
 // One mesh per finish. Per-face vertex colours keep individually weathered
 // blocks, stair treads, cornices and timbers inexpensive to draw.
 export function buildGround(group,map,heightAt){
-  let seed=441;
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const rand=seededRandom(441);
   const pick=a=>a[Math.floor(rand()*a.length)];
   const stone=[0x929097,0x99989b,0x958e8b,0x888994,0x838794,0x948e89,0xa6a4a7,0x8d929f];
   const ash=[0x666875,0x68646a,0x5c606e,0x77717a,0x525865,0x697077];

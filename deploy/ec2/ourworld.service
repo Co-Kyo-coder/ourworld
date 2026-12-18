@@ -1,0 +1,30 @@
+[Unit]
+Description=OurWorld multiplayer test server
+After=network.target
+
+[Service]
+Type=simple
+User=ourworld
+Group=ourworld
+WorkingDirectory=/var/www/html/ourworld
+EnvironmentFile=/etc/ourworld/ourworld.env
+Environment=OURWORLD_ENV_ONLY=1
+Environment=NODE_ENV=production
+Environment=PORT=3001
+Environment=OURWORLD_BIND=127.0.0.1
+Environment=OURWORLD_TRUST_LOCAL_NGINX=1
+Environment=OURWORLD_DATA_DIR=/var/lib/ourworld/maps
+ExecStart=/opt/ourworld-node24/bin/node /var/www/html/ourworld/server/index.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=75
+StateDirectory=ourworld
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

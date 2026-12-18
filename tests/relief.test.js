@@ -77,7 +77,7 @@ test('bridge deck rises and falls over an open arch, ferry ramp reaches the lowe
 });
 
 test('owmap round-trips both relief layouts without changing building sites', async () => {
-  const png = await read('templates/avatar-sprite.png');
+  const png = await read('examples/courtyard/court.png');
   for (const [source,layout] of [[lantern,'terrace'],[studio,'atelier']]) {
     const {scene,...rest}=source;
     const map={...rest,relief:{layout,sites:scene.sites??[]}};

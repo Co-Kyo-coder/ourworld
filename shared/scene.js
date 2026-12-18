@@ -62,21 +62,30 @@ function slope(v){
   },['axis','from','to','rise']) && v.from!==v.to &&
     (!v.area || v.area[0]<=v.area[2] && v.area[1]<=v.area[3]);
 }
+const id=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(v);
+const power=number(0,48),fixedLight=tuple(coord,coord,coord,power);
+function light(v){
+  return Array.isArray(v)?fixedLight(v):object(v,'lights',{at:xyz,power,color,motion:id},['at','power']);
+}
 function marker(v){
   return object(v,'markers',{
-    kind:choice(...POINT_KINDS),point:id=>typeof id==='string' && /^[a-zA-Z0-9_-]{1,64}$/.test(id),
-    anchor:xyz,box:tuple(xyz,xyz)
+    kind:choice(...POINT_KINDS),point:id,anchor:xyz,box:tuple(xyz,xyz),motion:id
   }) && !!v.kind!==!!v.point && !!(v.anchor||v.box) &&
     (!v.box||v.box[0].every((min,i)=>min<v.box[1][i]));
+}
+
+export function validateGallerySlot(slot,path){
+  const length=number(.01,128),angle=number(-6.29,6.29);
+  object(slot,path,{at:xyz,size:tuple(length,length),yaw:angle,pitch:angle,roll:angle},['at','size']);
 }
 
 export function validateScene(spec){
   object(spec,'scene',{
     parts:distinct(PARTS),sites:v=>validateSites(v,true),frames:choice('simple','wall','stand','easel'),
     // The package validator checks the object assets against its own PNG path rules.
-    objects:Array.isArray,slopes:list(32,slope),camera,environment,markers:list(32,marker),
-    lights:list(64,tuple(coord,coord,coord,number(0,48))),hints:distinct(POINT_KINDS),
-    outfit:choice('winter','classic'),actorScale:number(.5,2)
+    objects:Array.isArray,motions:Array.isArray,slopes:list(32,slope),camera,environment,markers:list(32,marker),
+    lights:list(64,light),hints:distinct(POINT_KINDS),
+    actorScale:number(.5,2)
   });
   verify((spec.slopes??[]).reduce((sum,s)=>sum+Math.abs(s.rise),0)<=16,'slopes');
 }

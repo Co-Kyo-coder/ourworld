@@ -1,4 +1,10 @@
-import { LIMITS, validateAvatar } from '../../shared/avatar.js';
+import { t } from '../i18n.js';
+import { LIMITS, validateAvatar, avatarGrid, COLUMNS, BASE_ROWS, MAX_ACTIONS, ROW_DIRECTIONS, defaultFps } from '../../shared/avatar.js';
+import { scanFrames } from '../../shared/avatar-frames.js';
+import { copyFrames, sheetUrl } from '../avatar-import.js';
+import { sheetInfo } from '../skins.js';
+import { decodeImage, downloadFile } from '../browser.js';
+import { pngChunks } from '../../shared/png.js';
 import { el, button, toast } from './hud.js';
 import './action-editor.css';
 
@@ -8,78 +14,80 @@ function canvas(w,h) {
   return c;
 }
 
-// Reuse the original four directions and the v1 walk cycle (1,0,2,0).
-// Only writing or exporting a new sheet upgrades a four-direction character.
-function expandLegacy(base) {
-  const c=canvas(224,320), g=c.getContext('2d');
-  [0,1,2,3,1,2,1,2,1,2].forEach((sy,y)=>{
-    [0,1,2,0,0,0,0].forEach((sx,x)=>{
-      g.drawImage(base,sx*32,sy*32,32,32,x*32,y*32,32,32);
-    });
-  });
-  return c;
+function actionStrip(sheet,frames,index) {
+  const atlas=index===undefined?null:sheetInfo(sheet);
+  const size=atlas?.size??sheet.height;
+  const columns=atlas?.actions[index].slice(0,frames);
+  const strip=canvas(size*Math.max(1,columns?.length??frames),size);
+  const ctx=strip.getContext('2d');
+  if(atlas)copyFrames(ctx,sheet,size,BASE_ROWS+index,columns);
+  else ctx.drawImage(sheet,0,0);
+  return strip;
+}
+
+export function actionFilm(sheet,{frames,fps},index) {
+  const film=actionStrip(sheet,frames,index);
+  frames=film.width/film.height;
+  film.style.width=frames*100+'%';
+  film.style.animationDuration=frames/fps+'s';
+  film.style.animationTimingFunction='steps('+frames+')';
+  return film;
 }
 
 async function readStrip(file,size) {
-  if(file.size>LIMITS.avatarBytes)throw Error('动作图片不能超过 256 KiB');
-  const raw=new DataView(await file.arrayBuffer());
-  if(raw.byteLength<33 || raw.getUint32(0)!==0x89504e47 || raw.getUint32(4)!==0x0d0a1a0a ||
-    raw.getUint32(8)!==13 || raw.getUint32(12)!==0x49484452)throw Error('请上传一张静态 PNG');
-  const w=raw.getUint32(16),h=raw.getUint32(20);
-  if(h!==size||w%size||w<size||w>7*size)throw Error('请横排 1–7 帧，每帧 '+size+' × '+size+' 像素');
-  for(let offset=8;offset+12<=raw.byteLength;offset+=12+raw.getUint32(offset)){
-    if(raw.getUint32(offset+4)===0x6163544c)throw Error('请把动画各帧横排在一张静态 PNG 中');
-  }
-  const img=new Image(), url=URL.createObjectURL(file);
+  if(file.size>LIMITS.avatarBytes)throw Error(t('动作图片不能超过 256 KiB'));
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  let w,h;
   try {
-    img.src=url;
-    await img.decode();
-    const c=canvas(w,h),g=c.getContext('2d');
-    g.drawImage(img,0,0);
-    return c;
+    for(const {type,view} of pngChunks(bytes,'动作')){
+      if(type==='IHDR'){w=view.getUint32(16);h=view.getUint32(20);}
+    }
+  } catch { throw Error(t('请上传一张静态 PNG')); }
+  if(h!==size||w%size||w<size||w>size*COLUMNS)throw Error(t('请横排 1–12 帧，每帧 {size} × {size} 像素',{size}));
+  let image;
+  try {
+    image=await decodeImage(file);
   } catch {
-    throw Error('动作图片无法读取，请重新导出 PNG');
-  } finally { URL.revokeObjectURL(url); }
+    throw Error(t('动作图片无法读取，请重新导出 PNG'));
+  }
+  const ctx=canvas(w,h).getContext('2d');
+  ctx.drawImage(image,0,0);
+  const [columns]=scanFrames(ctx.getImageData(0,0,w,h),size).visible;
+  if(!columns.length)throw Error(t('动作图片中没有可见帧'));
+  const strip=canvas(columns.length*size,size);
+  copyFrames(strip.getContext('2d'),image,size,0,columns);
+  return strip;
 }
 
 function download(avatar,format) {
-  const link=el('a');
-  link.download=avatar.name.replace(/[\\/:*?"<>|]/g,'_')+'.'+format;
-  link.href=format==='png'?avatar.sprite:
-    URL.createObjectURL(new Blob([JSON.stringify(avatar)],{type:'application/json'}));
-  link.click();
-  if(format==='json')URL.revokeObjectURL(link.href);
+  const source=format==='png'?avatar.sprite:new Blob([JSON.stringify(avatar)],{type:'application/json'});
+  downloadFile(avatar.name+'.'+format,source);
 }
 
-export function actionEditor({base,actions=[],name,onChange}) {
-  const width=base.naturalWidth||base.width;
-  const legacy=width===96,size=width===392?56:32;
-  const body=legacy?expandLegacy(base):base;
+export function actionEditor({base,sprite,actions=[],name,fps=defaultFps(),onChange}) {
+  const {size}=sheetInfo(base);
   let rows=actions.map((action,i)=>{
-    const image=canvas(7*size,size);
-    image.getContext('2d').drawImage(body,0,-(10+i)*size);
-    return {action:{...action},image};
+    const image=actionStrip(base,COLUMNS,i);
+    return {action:{...action,frames:Math.min(action.frames,image.width/size)},image};
   });
-  let selected=0, sprite, replace=false;
+  let selected=0, replace=false;
 
   // Keep metadata edits cheap. Bake the image only when the row data changes.
   function pack(items) {
-    if(!sprite||items.length!==rows.length||items.some((r,i)=>r.image!==rows[i].image)){
-      const sheet=canvas(size*7,size*(10+items.length)),g=sheet.getContext('2d');
-      g.drawImage(body,0,0,size*7,size*10,0,0,size*7,size*10);
-      items.forEach(({image},i)=>{
-        // Fill unused columns for raw PNG readers which assume seven frames.
-        for(let x=0;x<sheet.width;x+=image.width)g.drawImage(image,x,(i+10)*size);
+    const previous=sprite;
+    if(!sprite||items.length!==rows.length||items.some((r,i)=>r.image!==rows[i].image||r.action.frames!==rows[i].action.frames)){
+      const height=BASE_ROWS*size;
+      const sheet=canvas(COLUMNS*size,height+size*items.length),g=sheet.getContext('2d');
+      g.drawImage(base,0,0,base.width,height,0,0,base.width,height);
+      items.forEach(({image,action},i)=>{
+        const width=action.frames*size;
+        g.drawImage(image,0,0,width,size,0,height+i*size,width,size);
       });
-      sprite=sheet.toDataURL('image/png');
+      sprite=sheetUrl(sheet);
     }
-    const version=size===32&&!items.length?2:3;
-    const check=validateAvatar({
-      version,name,frameWidth:size,frameHeight:size,columns:7,rows:10+items.length,sprite,
-      ...(version===3?{actions:items.map(r=>r.action)}:{})
-    });
+    const check=validateAvatar({...avatarGrid(items.map(r=>r.action),size,fps),name,sprite});
     if(!check.ok){
-      sprite=null;toast(check.errors[0]);
+      sprite=previous;toast(check.errors[0]);
       return;
     }
     return check.value;
@@ -94,14 +102,14 @@ export function actionEditor({base,actions=[],name,onChange}) {
   }
 
   const root=el('details',null,'action-editor');
-  const title=el('summary','编辑表情与动作');
+  const title=el('summary',t('编辑表情与动作'));
   const counter=el('span'),panel=el('fieldset'),list=el('div',null,'ae-list');
   title.append(counter);root.append(title);
   const file=el('input');
   file.type='file';file.accept='image/png,.png';file.hidden=true;
-  file.setAttribute('aria-label','单行动作 PNG');
+  file.setAttribute('aria-label',t('单行动作 PNG'));
   const pick=mode=>{replace=mode;file.click();};
-  const add=button('添加动作',()=>pick(false));
+  const add=button(t('添加动作'),()=>pick(false));
   file.oncancel=()=>replace=false;
   file.onchange=async()=>{
     const upload=file.files[0],index=replace?selected:rows.length;
@@ -114,7 +122,7 @@ export function actionEditor({base,actions=[],name,onChange}) {
       const frames=image.width/size,prev=rows[index]?.action;
       const label=upload.name.replace(/\.png$/i,'').trim();
       const action=prev?{...prev,frames,fps:Math.max(prev.fps,Math.ceil(frames*prev.loops/10))}:
-        {name:label&&label.length<=12?label:'动作'+(index+1),frames,fps:frames,loops:2};
+        {name:label&&label.length<=12?label:t('动作')+(index+1),frames,fps:frames,loops:2};
       const next=rows.slice();next[index]={image,action};
       if(commit(next,index))render();
     } catch(err) { toast(err.message); }
@@ -124,16 +132,42 @@ export function actionEditor({base,actions=[],name,onChange}) {
   const options=el('div',null,'ae-options');
   const play=button('',preview,'ae-play');
   const viewport=el('span',null,'ae-window'),duration=el('span');
-  play.append(viewport,duration);play.setAttribute('aria-label','重播动作');
+  play.append(viewport,duration);play.setAttribute('aria-label',t('重播动作'));
   const controls=el('div',null,'ae-controls');
-  const field=(label,input)=>{
+  const field=(label,input,group=controls)=>{
     const wrap=el('label',label);
-    input.setAttribute('aria-label',label);wrap.append(input);controls.append(wrap);
+    input.setAttribute('aria-label',label);wrap.append(input);group.append(wrap);
     return input;
   };
-  const caption=field('动作名称',el('input'));
+  const speeds=el('div',null,'ae-controls ae-speeds');
+  const direction=field(t('方向'),el('select'),speeds);
+  direction.append(new Option(t('全部方向'),''));
+  const labels=[t('向下'),t('向左'),t('向右'),t('向上'),t('左下'),t('右下'),t('左上'),t('右上')];
+  ROW_DIRECTIONS.forEach((dir,i)=>direction.append(new Option(labels[i],dir)));
+  const speed={idle:field(t('待机帧率'),el('select'),speeds),walk:field(t('行走帧率'),el('select'),speeds)};
+  function showRates(){
+    for(const [kind,input] of Object.entries(speed)){
+      const rates=fps[kind],all=Object.values(rates);
+      input.value=direction.value?rates[direction.value]:all.every(n=>n===all[0])?all[0]:'';
+    }
+  }
+  for(const [kind,input] of Object.entries(speed)){
+    const mixed=new Option(t('不同'),'');mixed.disabled=true;input.append(mixed);
+    for(let i=1;i<=16;i++)input.append(new Option(String(i),String(i)));
+    input.onchange=()=>{
+      const previous=fps;
+      const rates={...fps[kind]};
+      for(const dir of direction.value?[direction.value]:ROW_DIRECTIONS)rates[dir]=Number(input.value);
+      fps={...fps,[kind]:rates};
+      if(!commit(rows,selected))fps=previous;
+      showRates();
+    };
+  }
+  direction.onchange=showRates;
+  showRates();
+  const caption=field(t('动作名称'),el('input'));
   caption.maxLength=12;
-  const selectors={frames:field('帧数',el('select')),fps:field('每秒帧数',el('select')),loops:field('重复次数',el('select'))};
+  const selectors={frames:field(t('帧数'),el('select')),fps:field(t('每秒帧数'),el('select')),loops:field(t('重复次数'),el('select'))};
   options.append(play,controls);
   function update(key,value){
     const row=rows[selected];
@@ -149,7 +183,7 @@ export function actionEditor({base,actions=[],name,onChange}) {
     if(!e.isComposing&&caption.value.trim())update('name',caption.value.trim());
   };
   caption.onchange=()=>{
-    if(!caption.value.trim())toast('请填写动作名称');
+    if(!caption.value.trim())toast(t('请填写动作名称'));
     else update('name',caption.value.trim());
     caption.value=rows[selected].action.name;
   };
@@ -158,41 +192,38 @@ export function actionEditor({base,actions=[],name,onChange}) {
   // The film is clipped to one cell. CSS steps stop at the requested loop
   // count and are automatically released when the dialog is removed.
   function preview() {
-    const {action:{frames,fps,loops},image}=rows[selected];
-    const film=canvas(size*frames,size);
-    film.getContext('2d').drawImage(image,0,0);
-    film.style.width=frames*100+'%';
-    film.style.animationDuration=frames/fps+'s';
-    film.style.animationTimingFunction='steps('+frames+')';
+    const {action,image}=rows[selected],{frames,fps,loops}=action;
+    const film=actionFilm(image,action);
     film.style.animationIterationCount=loops;
     viewport.replaceChildren(film);
-    duration.textContent='重播 · '+Number((frames*loops/fps).toFixed(2))+' 秒';
+    duration.textContent=t('重播 · ')+Number((frames*loops/fps).toFixed(2))+t(' 秒');
   }
   const edits=el('div',null,'ae-buttons');
-  edits.append(button('替换图片',()=>pick(true)),button('删除动作',()=>{
+  edits.append(button(t('替换图片'),()=>pick(true)),button(t('删除动作'),()=>{
     const next=rows.filter((_,i)=>i!==selected);
     if(commit(next,Math.max(0,Math.min(selected,next.length-1))))render();
-  },'ae-delete'),button('导出单行动作',()=>{
-    const {image,action}=rows[selected],strip=canvas(size*action.frames,size);
-    strip.getContext('2d').drawImage(image,0,0);
-    download({name:action.name,sprite:strip.toDataURL('image/png')},'png');
+  },'ae-delete'),button(t('导出单行动作'),()=>{
+    const {image,action}=rows[selected],strip=canvas(COLUMNS*size,size);
+    const width=action.frames*size;
+    strip.getContext('2d').drawImage(image,0,0,width,size,0,0,width,size);
+    download({name:action.name,sprite:sheetUrl(strip)},'png');
   }));
   const exports=el('div',null,'ae-buttons');
   for(const ext of ['png','json']){
-    exports.append(button('导出 '+ext.toUpperCase(),()=>{
+    exports.append(button(t('导出 ')+ext.toUpperCase(),()=>{
       const avatar=pack(rows);
       if(avatar)download(avatar,ext);
     }));
   }
   function render() {
-    counter.textContent=rows.length+' / 8';
+    counter.textContent=rows.length+' / '+MAX_ACTIONS;
     list.replaceChildren();
     rows.forEach(({action},i)=>{
       const b=button(action.name,()=>{selected=i;render();},i===selected?'chosen':'');
       b.setAttribute('aria-pressed',String(i===selected));
       list.append(b);
     });
-    add.disabled=rows.length>=8;
+    add.disabled=rows.length>=MAX_ACTIONS;
     list.append(add);
     options.hidden=edits.hidden=!rows.length;
     if(!rows.length){viewport.replaceChildren();return;}
@@ -206,10 +237,9 @@ export function actionEditor({base,actions=[],name,onChange}) {
     }
     preview();
   }
-  panel.append(el('p','上传单行 PNG，横排 1–7 帧，每格 '+size+' × '+size+' 像素，画出完整角色。每个动作最长 10 秒。'),
-    file,list,options,edits,el('p','保存角色后生效。导出整张皮肤时，JSON 可保留动作名称和播放设置。'+
-      (legacy?'旧版四向皮肤会沿用原来的步态，补齐八向。':'')),exports);
-  counter.textContent=rows.length+' / 8';
+  panel.append(speeds,el('p',t('上传单行 PNG，横排 1–12 帧，每格 {size} × {size} 像素。空白格会跳过，每个动作最长 10 秒。',{size})),
+    file,list,options,edits,el('p',t('保存角色后生效。导出整张皮肤时，JSON 可保留动作名称和播放设置。')),exports);
+  counter.textContent=rows.length+' / '+MAX_ACTIONS;
   root.ontoggle=()=>{
     if(root.open){root.append(panel);render();}
     else panel.remove();

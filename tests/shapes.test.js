@@ -45,6 +45,35 @@ test('a cabin, roof, cylinder and ground plane merge into one correctly transfor
   }
 });
 
+test('浮动参数受限，合批后各组独立起伏，触须顶端跟随伞部，静态物件不动',()=>{
+  const floating={rise:.23,drift:.12,speed:1.45,phase:0};
+  for(const f of [null,[],{}, {rise:-1},{rise:9},{rise:1,drift:Infinity},{rise:1,speed:0},
+    {rise:1,phase:'1'},{rise:1,sway:.1},{rise:1,script:'x'}]){
+    assert.throws(()=>validateObjects([{...box,float:f}],png),/float/);
+  }
+  const body={...box,kind:'cylinder',glow:true,float:floating};
+  const objects=[box,body,{...body,float:{...floating,phase:Math.PI}},
+    {kind:'plane',size:[2,3],at:[0,0,0],src:'silk.png',repeat:[1,3],float:{...floating,sway:.32}}];
+  validateObjects(objects,png);
+  const group=new T.Group();
+  const motions=buildObjects(group,objects,new Map([['silk.png',{}]]));
+  assert.equal(motions.length,2);
+  const [fixed,bells,silk]=group.children.map(m=>m.geometry.attributes.position);
+  const rest=bells.array.slice(),base=silk.array.slice();
+  const tick=t=>motions.forEach(update=>update(t));
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5);
+  tick(Math.PI/2/floating.speed);
+  near(bells.getY(0)-rest[1],.23);
+  near(bells.getY(bells.count/2)-rest[1],-.23);
+  near(silk.getY(0)-base[1],.23);
+  near(silk.getX(0)-base[0],bells.getX(0)-rest[0]);
+  near(silk.getX(2)-silk.getX(0),.32*Math.cos(.8));
+  const first=bells.array.slice();
+  tick(101);tick(Math.PI/2/floating.speed);
+  assert.deepEqual(bells.array,first);
+  assert.equal(fixed.version,0);
+});
+
 test('tints and tile counts share a draw call while glowing panels reuse the PNG texture',()=>{
   const src='tile.png';
   const objects=[

@@ -6,13 +6,52 @@ import { animatePlayer } from '../../avatars.js';
 import { canWalk } from '../../../shared/owmap.js';
 import { assemble } from './props.js';
 import { buildObjects } from './shapes.js';
+import { movingSites } from './moving-sites.js';
+import { createLightPool, lightSources } from './lights.js';
 import { cameraRig } from './camera.js';
 import { winterAir } from './winter-air.js';
-import { addEdgeLighting, lightActor } from './winter-actors.js';
+import { addEdgeLighting, lightActor } from './actor-lighting.js';
 import { river } from './river.js';
 import { createLens } from './lens.js';
 
 const V=T.Vector3;
+// Build each section in its own local coordinates and translate the group.
+// Geometry, lights, picking and elevation all share the same world offset.
+function assembleFloor(stage,parts,motions){
+  const result={frames:new Map(),anchors:new Map(),frameObjects:[],lamps:[],sources:[],markers:[]};
+  for(const part of parts){
+    const local=part.map,spec=local.scene;
+    const pos=new V(part.x/80,0,part.y/52);
+    const group=new T.Group();
+    group.position.copy(pos);
+    stage.add(group);
+    const sites=new Map(local.points.map((p,i)=>[p,part.points[i]]));
+    const layout=assemble(group,local,part.assets.get(local.background),spec,part.height);
+    for(const disc of group.userData.discs??[]){
+      (stage.userData.discs??=[]).push({...disc,center:disc.center.clone().add(pos)});
+    }
+    buildObjects(group,spec.objects,part.assets,motions,spec.motions);
+    for(const [p,site] of sites){
+      if(layout.frames.has(p.id))result.frames.set(site.id,layout.frames.get(p.id));
+      if(layout.anchors.has(p.id))result.anchors.set(site.id,layout.anchors.get(p.id).add(pos));
+    }
+    for(const o of layout.frameObjects){
+      const {site,pick}=o.userData;
+      if(site)o.userData.site=sites.get(site);
+      if(pick)o.userData.pick=hit=>sites.get(pick(hit));
+      result.frameObjects.push(o);
+    }
+    for(const lamp of layout.lamps)result.lamps.push({...lamp,pos:lamp.pos.clone().add(pos)});
+    result.sources.push(...lightSources(spec,layout.sources,pos));
+    const offset=([x,y,z])=>[x+pos.x,y,z+pos.z];
+    for(const m of spec.markers??[]){
+      if(m.motion)continue;
+      const point=part.points[local.points.findIndex(p=>m.point?p.id===m.point:p.kind===m.kind)];
+      if(point)result.markers.push({point:point.id,box:m.box?.map(offset),anchor:m.anchor&&offset(m.anchor)});
+    }
+  }
+  return result;
+}
 function glowTexture(){
   const c=document.createElement('canvas');c.width=c.height=64;
   const g=c.getContext('2d'),a=g.createRadialGradient(32,32,0,32,32,32);
@@ -29,9 +68,15 @@ export class Stage {
     this.edgeLighting=env.lens==='crisp';
     this.actorScale=spec.actorScale??1;
     this.hints=spec.hints && new Set(spec.hints);
-    this.height=elevation(spec.slopes);
-    this.maxRise=(spec.slopes??[]).reduce((total,s)=>total+Math.max(0,s.rise),0);
-    this.minRise=(spec.slopes??[]).reduce((total,s)=>total+Math.min(0,s.rise),0);
+    const parts=map.parts??[{map,assets,x:0,y:0,points:map.points}];
+    const slopes=parts.flatMap(p=>p.map.scene.slopes??[]);
+    for(const p of parts)p.height=elevation(p.map.scene.slopes);
+    this.height=parts.length===1&&!parts[0].x&&!parts[0].y?parts[0].height:(x,y)=>{
+      const part=parts.find(p=>canWalk(p.map,x-p.x,y-p.y))??parts[0];
+      return part.height(x-part.x,y-part.y);
+    };
+    this.maxRise=slopes.reduce((total,s)=>total+Math.max(0,s.rise),0);
+    this.minRise=slopes.reduce((total,s)=>total+Math.min(0,s.rise),0);
     const scene=this.scene=new T.Scene();
     scene.background=new T.Color(env.sky??0x93adbf);
     scene.fog=new T.Fog(env.fog??0x7898b3,13,57);
@@ -58,14 +103,16 @@ export class Stage {
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=T.PCFSoftShadowMap;
     scene.add(sun,sun.target,new T.HemisphereLight(0xb9d6ff,0x998ba5,env.ambient??1.12));
-    const layout=assemble(stage,map,assets.get(map.background),spec,this.height);
-    buildObjects(stage,spec.objects,assets);
+    this.motions=[];
+    const layout=map.parts?assembleFloor(stage,parts,this.motions):assemble(stage,map,assets.get(map.background),spec,this.height);
+    if(!map.parts)buildObjects(stage,spec.objects,assets,this.motions,spec.motions);
     if(env.snow||env.smoke?.length||env.mist?.length)this.weather=winterAir(scene,env);
     this.river=river(stage,env);
     const {frames,anchors,lamps}=layout;
     this.frames=frames;this.frameObjects=layout.frameObjects;this.anchors=anchors;
     this.destinations=[];
-    for(const {kind,point,anchor,box} of spec.markers??[]){
+    for(const {kind,point,anchor,box,motion} of layout.markers??spec.markers??[]){
+      if(motion)continue;
       const site=map.points.find(p=>point?p.id===point:p.kind===kind);
       if(!site)continue;
       if(box){
@@ -81,6 +128,8 @@ export class Stage {
       this.destinations.push({site,box});
       anchors.set(site.id,box.getCenter(new V()).lerp(box.max,.45));
     }
+    this.moving=movingSites(parts,anchors);
+    this.moving.update(owner.effectsTime);
     this.geometry=stage;
     const glow=glowTexture();
     this.halos=lamps.map(({pos,size})=>{
@@ -91,12 +140,7 @@ export class Stage {
       scene.add(obj);
       return obj;
     });
-    this.sources=[...layout.sources,...(spec.lights??[])];
-    this.bounce=this.sources.slice(0,9).map(([x,y,z,power])=>{
-      const light=new T.PointLight(0xffa555,power,5.8,2);
-      light.position.set(x,y,z);scene.add(light);
-      return {power,light};
-    });
+    this.lighting=createLightPool(scene,map.parts?layout.sources:lightSources(spec,layout.sources));
     const cloud=new T.BufferGeometry();
     const drops=Array.from({length:115},(_,i)=>[Math.sin(i*67.3)*11,Math.sin(i*53.7)+1.7,Math.cos(i*7.433)*5]);
     cloud.setAttribute('position',new T.Float32BufferAttribute(drops.flat(),3));
@@ -104,6 +148,7 @@ export class Stage {
     this.motes.visible=!!env.motes;
     scene.add(this.motes);
     this.align(true);
+    this.lighting.update(owner.effectsTime,this.focus);
   }
   align(snap,dt=0){
     const {me,w,h,map,zoom,overview}=this.owner;
@@ -112,6 +157,9 @@ export class Stage {
     const aspect=w/h;
     this.yaw+=((overview?0:this.goalYaw)-this.yaw)*f;
     const frame=this.rig.frame(target,this.height,aspect,zoom,this.tilt,overview);
+    // Leave room for the cabinet on portrait phones. The model stays in
+    // world units and still disappears behind scenery and outside the view.
+    if(this.owner.gameFrame&&!overview)frame.distance*=T.MathUtils.clamp(.68/aspect,1,1.65);
     this.focus.lerp(frame.aim,f);
     this.distance+=(frame.distance-this.distance)*f;
     this.pitch=snap?frame.pitch:this.pitch+(frame.pitch-this.pitch)*f;
@@ -137,6 +185,8 @@ export class Stage {
     this.ray.setFromCamera({x:2*x/this.owner.w-1,y:1-2*y/this.owner.h},this.camera);
     const {ray}=this.ray;
     const hit=this.ray.intersectObjects(this.frameObjects,false)[0];
+    const moving=this.moving.pick(ray,hit?.distance);
+    if(moving)return {site:moving};
     if(hit){
       const {site,pick}=hit.object.userData;
       return {site:site??pick(hit)};
@@ -192,12 +242,12 @@ export class Stage {
     const x=X(p.x),z=Z(p.y),rise=this.height(p.x,p.y)+.046;
     sprite.scale.setScalar(size);
     sprite.position.set(x,rise,z);
-    if(this.edgeLighting)lightActor(p,this.bounce,this.yaw,t);
+    if(this.edgeLighting)lightActor(p,this.lighting.bounce,this.yaw);
     else{
       const shade=new T.Color(.80,.85,.99);
-      for(const {light} of this.bounce) {
+      for(const {light,actorGain} of this.lighting.bounce) {
         const d=sprite.position.distanceToSquared(light.position);
-        if(d<15)shade.add(light.color.clone().multiplyScalar(.77/(d+1)));
+        if(d<15)shade.add(light.color.clone().multiplyScalar(.77*actorGain/(d+1)));
       }
       sprite.material.color.copy(shade);
     }
@@ -215,6 +265,7 @@ export class Stage {
     if(p.label)this.place(p.label,p.x,p.y,size/Math.cos(this.pitch)+.02);
   }
   draw(t,dt){
+    for(const update of this.motions)update(t);
     this.fixtures?.update(t);
     const pulse=.5+.5*Math.sin(t*2.6);
     if(this.highlight)this.highlight.opacity=.035+.13*pulse;
@@ -222,18 +273,9 @@ export class Stage {
       panel.material.color.setRGB(1+.19*pulse,.97+.14*pulse,.91+.08*pulse);
     }
     this.weather?.update(t,this.camera,this.focus,this.owner.h,this.owner.overview);
-    if(this.sources.length>this.bounce.length){
-      // Share a bounded pool of warm lights between the lamps near the lens.
-      const score=([x,y,z])=>(x-this.focus.x)**2+(z-this.focus.z)**2;
-      const nearest=this.sources.slice().sort((a,b)=>score(a)-score(b));
-      for(const [i,l] of this.bounce.entries()){
-        const [x,y,z,power]=nearest[i];
-        l.light.position.set(x,y,z);l.power=power;
-      }
-    }
+    this.lighting.update(t,this.focus);
     for(const p of this.owner.players.values())this.actor(p,dt,t);
     for(const [i,s] of this.halos.entries())s.material.opacity=.89+.10*Math.sin(t*3.7+i*2.18);
-    for(const [i,l] of this.bounce.entries())l.light.intensity=l.power*(1+.07*Math.sin(t*3.2+i*1.8));
     if(this.river)this.river.time.value=t;
     this.motes.position.set(Math.sin(t*.32)*1.55,Math.cos(t*.5)*.45,Math.cos(t*.26)*.98);
     this.lens.draw(this.scene,this.camera,t,this.distance,this.owner.overview);

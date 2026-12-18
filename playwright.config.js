@@ -15,6 +15,7 @@ export default defineConfig({
   reporter: [['list']],
   outputDir: 'test-results',
   use: {
+    locale: 'zh-CN',
     baseURL: process.env.OURWORLD_TEST_URL || 'http://localhost:5173',
     viewport: { width: 1440, height: 1000 },
     headless: true,

@@ -1,3 +1,4 @@
+import { seededRandom } from './random.js';
 import * as T from 'three';
 
 // Sign, trim, brick, window display, initial seed. Each shop keeps the same
@@ -23,9 +24,6 @@ export const shopfronts = [
 ].map(([x,w,d,floors],shop)=>({x,y:0,z:-3.72-d*.5,w,d,floors,shop,yaw:0,seed:0}));
 const p=(x,y,z)=>new T.Vector3(x,y,z);
 const pair=[-1,1], gold=0xdeab5d, ice=0xd9e5f1, cream=0xdcb993, soot=0x283042;
-function random(seed) {
-  return () => ((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
-}
 
 // Five-column pixel capitals drawn into the signboards with a gilt shadow.
 const letters={
@@ -47,7 +45,7 @@ function pixelMap(w,h,draw,repeat=false) {
   function rect(x,y,width,height,color,k){
     for(let j=y;j<y+height;j++)for(let i=x;i<x+width;i++)dot(i,j,color,k);
   }
-  draw(dot,rect,random(319));
+  draw(dot,rect,seededRandom(319));
   const tex=new T.DataTexture(buf,w,h);
   tex.colorSpace=T.SRGBColorSpace;
   if(repeat)tex.wrapS=tex.wrapT=T.RepeatWrapping;
@@ -419,7 +417,7 @@ function top(m,x,y,w,d,gable,rng){
 }
 
 function details({box,quad,beam},index,x,w,d,h,floors,sides) {
-  const rng=random(index*784+94);
+  const rng=seededRandom(index*784+94);
   for(const outer of sides) {
     // Keep a little light in the two rising alleyways too.
     const sx=x+outer*(w/2-.018);
@@ -466,7 +464,7 @@ export function victorian(group,sites=shopfronts) {
   for(const site of sites){
     const {d,floors,shop:i,seed}=site;
     const [,paint,clay,kind,start]=styles[i];
-    const rng=random(start+seed),sides=exposedSides(site,sites);
+    const rng=seededRandom(start+seed),sides=exposedSides(site,sites);
     // Scale the whole facade for a narrow lot to keep the doorway usable.
     const x=0,w=Math.max(4.4,site.w),h=2.66+2.28*(floors-1);
     m.setSite(site,sides,w);

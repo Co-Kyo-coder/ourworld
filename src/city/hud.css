@@ -8,7 +8,7 @@
   background-size:400% 400%;
   image-rendering:pixelated;
 }
-#plaque,#tools button span,#actions button,#chat,#chatPanel,#preview,#interact {
+#profile,#roomInfo,#tools button span,#actions button,#chat,#chatPanel,#preview,#interact {
   border-image:url('./ui/frame.png') 7 fill / 12px;
   image-rendering:pixelated;
   filter:drop-shadow(0 3px 0 #0c142566);
@@ -18,26 +18,26 @@
 #tools,#actions {right:var(--pad)}
 #app #plaque {
   display:grid;
-  grid-template-columns:auto minmax(0,1fr);
-  padding:12px 18px 12px 12px;
-  column-gap:13px;
-  max-width:min(480px,100vw - 340px);
+  grid-template-columns:minmax(0,1fr);
+  gap:9px;
+  width:304px;
+  max-width:calc(100vw - 440px);
 }
-#profile {
-  grid-row:span 2;
-  position:relative;
-  width:64px;
-  height:64px;
+#profile,#roomInfo {min-width:0;padding:13px 16px}
+#profile {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:13px;text-align:left}
+#profile canvas {
+  width:56px;
+  height:56px;
   background:#37596b;
   border:2px solid #f9cd86;
   box-shadow:0 0 0 2px #161c2b,inset 0 0 0 2px #253344;
 }
-#profile canvas {width:100%;display:block;image-rendering:pixelated}
-#profile .pixel-icon {position:absolute;right:-5px;bottom:-5px}
+#profile small {display:block;color:var(--gold);font:14px/1.5 var(--pixel)}
+#profileName,#mapName {display:block;font:22px/1.3 var(--pixel);text-shadow:0 2px #0c1928;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#roomInfo {display:grid;grid-template-columns:minmax(0,1fr)}
 #place,#place small,#copyRoom,.copy-label {display:flex;align-items:center}
-#place {gap:12px;min-width:0;justify-content:space-between}
-#mapName {font:24px/1.25 var(--pixel);text-shadow:0 2px #0c1928;letter-spacing:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#place small {gap:6px;font-size:12px;color:#cee1e6;white-space:nowrap}
+#place {gap:8px;min-width:0;justify-content:space-between;text-align:left}
+#place small {flex:none;gap:6px;font-size:12px;color:#cee1e6;white-space:nowrap}
 #place i {width:7px;height:7px;background:var(--gold);box-shadow:0 0 0 2px #141827}
 [data-online=true] #place i {background:#78efcf;box-shadow:inset 0 -2px #32ad9a,0 0 0 2px #141827}
 #copyRoom {
@@ -54,6 +54,38 @@
 .copy-label {margin-left:auto;gap:3px;color:#ffda8b;flex-shrink:0}
 .copy-label .pixel-icon {width:18px;height:18px}
 #tools {gap:12px}
+.preferences {
+  display:flex;gap:6px;position:absolute;right:var(--pad);top:calc(var(--pad) + 98px)
+}
+.language-picker,#music {
+  position:relative;
+  color:var(--gold);font:14px var(--reading);
+  border-image:url('./ui/frame.png') 7 fill / 8px;image-rendering:pixelated
+}
+#music {font:bold 21px/1 sans-serif;width:38px;min-height:36px}
+#app.previewing .preferences {top:auto;right:auto;bottom:var(--pad);left:var(--pad)}
+#body input[type=range] {width:100%;padding:0;border:0;accent-color:var(--gold);cursor:pointer}
+.language-picker::after {
+  content:'';position:absolute;right:10px;top:calc(50% - 2px);pointer-events:none;
+  border:4px solid transparent;border-top-color:currentColor
+}
+#language {appearance:none;padding:8px 25px 8px 12px;cursor:pointer}
+#language option {background:#182a3d}
+.previewing .language-picker {display:none}
+:lang(en) #tools button {font:600 13px/1.5 var(--reading);letter-spacing:0}
+@media(max-width:780px),(max-height:520px){
+  .preferences {top:calc(var(--pad) + 74px)}
+  .language-picker {font-size:12px}
+  :lang(en) #tools button {font:600 11px/1.5 Arial,sans-serif;width:44px}
+  :lang(en) #tools #workshop {width:54px}
+  :lang(en) #actions button {font-size:13px;padding-inline:6px}
+  :lang(en) #roomDetails {padding-inline:1px}
+  :lang(en) #toggleMembers::after {margin-left:3px}
+}
+@media(max-width:396px){
+  :lang(en) #tools button {font-size:10px;width:44px}
+  :lang(en) #tools #workshop {width:52px}
+}
 #tools button {
   display:grid;
   justify-items:center;
@@ -79,7 +111,7 @@
   letter-spacing:1px;
 }
 #actions #emote {width:54px;padding:0}
-#actions #game,#emote[aria-expanded=true] {border-image-source:url('./ui/gold.png');border-image-slice:5 fill;color:#442438;text-shadow:0 1px #fff2c1}
+#emote[aria-expanded=true] {border-image-source:url('./ui/gold.png');border-image-slice:5 fill;color:#442438;text-shadow:0 1px #fff2c1}
 #actions .pixel-icon,#chat .pixel-icon {width:36px;height:36px}
 #chat {min-width:231px;color:#d6e3ee;font:16px var(--pixel)}
 #chat.unread:after {content:'';position:absolute;top:1px;right:0;width:9px;height:9px;background:#ff7451;box-shadow:0 0 0 2px #3c1e2e}
@@ -98,14 +130,17 @@
   #tools button {font-size:16px;gap:3px;letter-spacing:0}
   #tools button span {width:44px;height:44px;border-image-width:7px}
   #tools .pixel-icon {width:36px;height:36px}
-  #app #plaque {padding:9px 11px;column-gap:8px;max-width:min(320px,100vw - 2 * var(--pad) - 192px);border-image-width:7px}
-  #profile {grid-row:auto;width:44px;height:44px}
+  #app #plaque {gap:6px;width:246px;max-width:calc(100vw - 2 * var(--pad) - 260px)}
+  #profile,#roomInfo {padding:9px 11px;border-image-width:7px}
+  #profile {gap:8px}
+  #profile canvas {width:40px;height:40px}
+  #profile small {font:12px/1.4 var(--reading)}
   #profile .pixel-icon {width:18px;height:18px}
-  #place {display:grid;text-align:left;justify-content:stretch;gap:2px}
-  #mapName {font-size:16px;letter-spacing:0}
-  #place small {font-size:11px;gap:4px;white-space:normal}
+  #place {gap:2px 6px;flex-wrap:wrap}
+  #profileName,#mapName {font-size:16px}
+  #place small {font-size:11px;gap:4px}
   #place i {width:5px;height:5px}
-  #copyRoom {grid-column:1/-1;flex-wrap:wrap;gap:1px 4px;font:12px/1.4 var(--reading);min-height:26px;margin-top:6px}
+  #copyRoom {flex-wrap:wrap;gap:1px 4px;font:12px/1.4 var(--reading);min-height:26px;margin-top:4px}
   #roomNumber {font-size:14px;max-width:100%;flex-shrink:0}
   #copyRoom.private-room {display:grid;grid-template-columns:auto 1fr;text-align:left}
   .private-room #roomNumber {grid-area:2/1/3/-1;font-size:16px;line-height:20px}
@@ -117,9 +152,10 @@
   #actions #emote {width:46px}
   #chat kbd,#chat span {display:none}
   #chatPanel:not([hidden]) ~ :is(#actions,#interact) {visibility:hidden}
-  #app.previewing #plaque {max-width:min(300px,95vw)}
 }
 @media(max-width:780px) {
+  #app.previewing #plaque {grid-template-columns:repeat(2,minmax(0,1fr));width:calc(100vw - 2 * var(--pad));max-width:560px;align-items:stretch}
+  .previewing #place {display:grid;grid-template-columns:minmax(0,1fr);gap:0}
   #preview {top:calc(72px + var(--pad));left:50%;right:auto;transform:translateX(-50%)}
 }
 @media(max-width:396px) {
@@ -128,16 +164,32 @@
   #tools button {width:44px}
   #tools button span {width:40px;height:40px}
   #tools .pixel-icon {width:32px;height:32px}
-  #app #plaque {max-width:calc(100vw - 192px);padding:8px 9px;column-gap:6px}
-  #mapName {font-size:16px}
+  #profile,#roomInfo {padding:8px 9px}
+  #profile {gap:6px}
   #place small {font-size:10px}
   .copy-label .pixel-icon {display:none}
   #actions button {font-size:16px;padding:0 9px}
 }
+@media(max-width:780px),(max-height:520px) {
+  :lang(en) #tools #community {width:64px}
+}
+@media(max-width:530px) {
+  #tools {display:grid;grid-template-columns:repeat(3,46px);gap:4px;justify-items:center}
+  #tools #navigate {grid-column:2}
+  :lang(en) #tools {grid-template-columns:44px 52px 58px}
+  :lang(en) #tools #community {width:58px;font-size:10px}
+  #app #plaque {max-width:calc(100vw - 2 * var(--pad) - 170px)}
+  .preferences {top:calc(var(--pad) + 145px)}
+  #actions button {padding-inline:8px}
+}
 @media(max-width:365px) {
-  #tools {display:grid;grid-template-columns:repeat(2,48px);gap:4px}
-  #app #plaque {max-width:calc(100vw - 120px)}
+  #tools {grid-template-columns:repeat(2,48px)}
+  #tools #navigate {grid-column:auto}
+  :lang(en) #tools {grid-template-columns:58px 52px}
+  .preferences {top:calc(var(--pad) + 204px);flex-direction:column-reverse;align-items:end}
+  #app #plaque {max-width:calc(100vw - 132px)}
   #actions button {padding:0 7px;font-size:14px}
+  #actions #game .pixel-icon {display:none}
 }
 
 #posePanel {
@@ -160,20 +212,22 @@
 #posePanel .pose-grid kbd {inset:2px auto auto 2px;padding:0 4px}
 #posePanel > button {color:var(--gold);width:100%;margin-top:6px}
 
-/* The roster follows the variable-height room plaque, including private IDs. */
-#roomMembers {
-  position:absolute;
-  top:calc(100% + 8px);
-  left:0;
-  width:min(236px,100%);
-  padding:10px 13px;
-  border-image:url('./ui/frame.png') 7 fill / 10px;
-  font:16px/1.35 var(--pixel);
+#roomStatus {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;border-top:1px solid #496272;margin-top:4px;font:14px/1.4 var(--pixel);color:#8be4c6}
+#roomStatus.playing #roomPhase {color:#ffcf86}
+#roomDetails {color:var(--gold);min-height:30px}
+#matchCounts {display:flex;flex-wrap:wrap;gap:0 14px;color:#cbdbe2}
+#matchCounts span {white-space:nowrap}
+#matchCounts b {color:#fff2d3;font-variant-numeric:tabular-nums}
+#matchAction {min-height:34px;padding:4px 12px;border-image:url('./ui/button.png') 5 fill / 7px;color:#fff6e1}
+#matchAction.ink-primary {border-image-source:url('./ui/gold.png');color:#42212a;text-shadow:0 1px #fff1c4}
+#matchAction:enabled:active {transform:translateY(2px)}
+#toggleMembers {display:flex;align-items:center;min-height:34px;text-align:left}
+@media(max-width:780px),(max-height:520px){
+  #roomStatus {font:12px/1.4 var(--reading);gap:0 4px}
+  #matchCounts {column-gap:8px}
+  #matchAction {padding-inline:7px}
 }
-#roomMembers>div {display:flex;justify-content:space-between;align-items:center;gap:5px}
-#roomMembers button {min-height:30px;white-space:nowrap}
-#roomRules {color:var(--gold);padding-inline:5px}
-#toggleMembers::after {content:'';display:inline-block;margin-left:8px;border:5px solid transparent;border-top-color:#a4c4ce;transform:translateY(3px)}
+#toggleMembers::after {content:'';margin-left:5px;border:4px solid transparent;border-top-color:#a4c4ce;transform:translateY(3px)}
 #toggleMembers[aria-expanded=true]::after {transform:rotate(180deg) translateY(2px)}
 .room-list {
   display:grid;
@@ -182,7 +236,7 @@
   margin:0;
   font:16px/1.3 var(--pixel);
 }
-#playerList {max-height:min(24dvh,224px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9eb9c2 transparent}
+#playerList {margin-top:7px;max-height:min(24dvh,224px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9eb9c2 transparent}
 .room-list li {display:flex;align-items:center;gap:6px;min-width:0;border-top:1px solid #415561;padding:4px 0}
 .room-list canvas {width:32px;height:32px;flex:none;background:#354d60;image-rendering:pixelated}
 .room-list span {flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -190,7 +244,6 @@
 .room-list .member-host {font:14px/1.35 var(--pixel);background:#704230;box-shadow:inset 0 0 0 1px #bb8153;color:#ffdb78;padding:1px 4px}
 #body .room-list span {white-space:normal;overflow-wrap:anywhere}
 @media(max-width:780px),(max-height:520px) {
-  #roomMembers {top:calc(100% + 5px);width:min(194px,100%);padding:6px 9px;border-image-width:7px;font-size:14px}
   #playerList {font-size:14px;max-height:min(140px,21dvh)}
   #playerList canvas {width:24px;height:24px}
   #playerList li {gap:4px}

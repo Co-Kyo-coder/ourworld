@@ -14,7 +14,7 @@ const layouts={"terrace":{"parts":["peaks","cliffs","terraces","garden","arch","
   "frames":"easel","camera":{"fov":28,"lockYaw":true,"pitch":13,"distance":19.45,"centerX":15,"followX":0.9,"leadLimit":0.55,"lift":1.39,"followZ":0.89,"zOffset":-0.48,"overview":[15,0,36,104],
   "transition":{"from":747.4,"to":950.2,"pitch":42,"distance":21.25,"lift":0.93,"zOffset":0.51}},
   "slopes":[{"axis":"y","from":464,"to":308,"rise":1.5},{"axis":"y","from":776,"to":880,"rise":-0.6}],
-  "outfit":"winter","actorScale":1.11,"hints":["board","boat","portal"],
+  "actorScale":1.11,"hints":["board","boat","portal"],
   "markers":[{"kind":"boat","anchor":[34,1.68,7.36],
   "box":[[30,-0.85,7.7],[38,1.37,9.8]]}],
   "lights":[[33.6,0.77,7.87,6],[8.51,3.3,-8.11,7],[26.51,3.25,-8.1,7]],
